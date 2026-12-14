@@ -991,21 +991,23 @@
             const raw = document.getElementById('cloudConfigInput').value.trim();
             if (!raw) return;
             try {
-                // Extract object even if user pasted "const firebaseConfig = { ... };"
-                const match = raw.match(/\{[\s\S]*\}/);
-                if (!match) throw new Error('Formato inválido');
-                // Safely convert JS object literal keys to valid JSON
-                const jsonNormalized = match[0]
-                    .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
-                    .replace(/'/g, '"')
-                    .replace(/,\s*}/g, '}');
-                const parsed = JSON.parse(jsonNormalized);
-                if (!parsed.apiKey || !parsed.projectId) throw new Error('Falta apiKey ou projectId');
+                // Extrai os campos diretamente por chave/valor, aceitando qualquer texto colado do Firebase
+                const keys = ['apiKey', 'authDomain', 'projectId', 'storageBucket', 'messagingSenderId', 'appId', 'measurementId'];
+                const parsed = {};
+                keys.forEach(k => {
+                    const regex = new RegExp(`["']?${k}["']?\\s*:\\s*["']([^"']+)["']`);
+                    const m = raw.match(regex);
+                    if (m && m[1]) parsed[k] = m[1].trim();
+                });
+
+                if (!parsed.apiKey || !parsed.projectId) {
+                    throw new Error('Falta apiKey ou projectId');
+                }
                 localStorage.setItem('js_ssa_firebase_config', JSON.stringify(parsed));
                 showToast('Configuração salva! Recarregando para conectar...');
                 setTimeout(() => location.reload(), 900);
             } catch (err) {
-                showToast('Não foi possível ler o código. Copie exatamente o trecho { apiKey: ... }.', true);
+                showToast('Não encontrei apiKey e projectId. Copie todo o bloco firebaseConfig do Firebase e tente novamente.', true);
             }
         };
 
