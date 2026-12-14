@@ -863,7 +863,7 @@
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Cole o código firebaseConfig aqui:</label>
-                    <textarea id="cloudConfigInput" rows="6" placeholder='{ "apiKey": "AIzaSy...", "authDomain": "...", "projectId": "...", "storageBucket": "...", "messagingSenderId": "...", "appId": "..." }' class="w-full border border-slate-300 rounded-lg p-2.5 text-xs font-mono bg-slate-50"></textarea>
+                    <textarea id="cloudConfigInput" rows="6" placeholder='Cole aqui o texto copiado do Firebase (const firebaseConfig = { ... })' class="w-full border border-slate-300 rounded-lg p-2.5 text-xs font-mono bg-slate-50"></textarea>
                 </div>
                 <div class="flex justify-between items-center pt-2 border-t border-slate-200">
                     <button type="button" onclick="clearCloudConfig()" class="text-xs text-rose-600 hover:underline">Desconectar Nuvem</button>
@@ -877,8 +877,6 @@
     </div>
 
     <!-- ===================================================================== -->
-    <!-- APPLICATION LOGIC & INITIAL REALISTIC DATASET FROM YOUR SHEETS        -->
-    <!-- ===================================================================== -->
     <!-- APPLICATION LOGIC & CLOUD AUTO-SAVE SYNC                              -->
     <!-- ===================================================================== -->
     <script type="module">
@@ -886,7 +884,7 @@
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-        // Firebase Configuration & Auth Setup (supports environment config or user-saved config in localStorage)
+        // Firebase Configuration & Auth Setup
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'js-ssa-control-app';
         let savedUserFirebase = null;
         try {
@@ -899,7 +897,6 @@
         let auth = null;
         let currentUser = null;
 
-        // Default seed data (used only on first boot if database is empty)
         const defaultTecnicos = [
             { id: 't1', nome: 'ANTÔNIO', cargo: 'Técnico de Instalação & Reparo', telefone: '(71) 98812-3401', ativo: 'Ativo' },
             { id: 't2', nome: 'DIOGO', cargo: 'Técnico de Instalação & Reparo', telefone: '(71) 98812-3402', ativo: 'Ativo' },
@@ -948,7 +945,6 @@
             }
         ];
 
-        // Live In-Memory State (restored from local cache first, then synced with Firestore)
         const CACHE_PREFIX = 'js_ssa_cache_v1_';
         function loadCache(key, fallback) {
             try {
@@ -991,7 +987,6 @@
             const raw = document.getElementById('cloudConfigInput').value.trim();
             if (!raw) return;
             try {
-                // Extrai os campos diretamente por chave/valor, aceitando qualquer texto colado do Firebase
                 const keys = ['apiKey', 'authDomain', 'projectId', 'storageBucket', 'messagingSenderId', 'appId', 'measurementId'];
                 const parsed = {};
                 keys.forEach(k => {
@@ -1040,7 +1035,6 @@
             { id: 'sai3', data: '2026-01-03', tecnico: 'DIOGO', materialId: 'm1', materialNome: 'Conector Óptico APC (Novo)', qtdSerial: '40', unidade: 'un' },
             { id: 'sai4', data: '2026-01-03', tecnico: 'DIOGO', materialId: 'm2', materialNome: 'Cabo Drop Compacto 1FO', qtdSerial: '400', unidade: 'm' }
         ]);
-        // Cesta por técnico: { "ANTÔNIO": { "Conector Óptico APC (Novo)": 42, "Cabo Drop Compacto 1FO": 202, ... } }
         let cestas = loadCache('cestas', {
             'ANTÔNIO': { 'Conector Óptico APC (Novo)': 42, 'Cabo Drop Compacto 1FO': 202 },
             'DIOGO': { 'Conector Óptico APC (Novo)': 38, 'Cabo Drop Compacto 1FO': 270 }
@@ -1060,7 +1054,6 @@
             }
         }
 
-        // Firestore Persistence Helpers (Public shared path for team collaboration)
         function getPublicCollection(colName) {
             return collection(db, 'artifacts', appId, 'public', 'data', colName);
         }
@@ -1135,7 +1128,6 @@
                 db = getFirestore(app);
                 auth = getAuth(app);
 
-                // RULE 3: Authenticate FIRST before any Firestore listener
                 if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
                     const cred = await signInWithCustomToken(auth, __initial_auth_token);
                     currentUser = cred.user;
@@ -1155,7 +1147,6 @@
         function setupRealtimeListeners() {
             if (!currentUser) return;
 
-            // 1. Tecnicos Listener
             onSnapshot(getPublicCollection('tecnicos'), async (snapshot) => {
                 if (snapshot.empty && !initializedFlags.tecnicos) {
                     initializedFlags.tecnicos = true;
@@ -1171,7 +1162,6 @@
                 renderDashboard();
             }, (err) => console.error('Snapshot tecnicos error:', err));
 
-            // 2. Equipamentos Listener
             onSnapshot(getPublicCollection('equipamentos'), async (snapshot) => {
                 if (snapshot.empty && !initializedFlags.equipamentos) {
                     initializedFlags.equipamentos = true;
@@ -1186,7 +1176,6 @@
                 renderCestas();
             }, (err) => console.error('Snapshot equipamentos error:', err));
 
-            // 2b. Modelos de Equipamentos Listener
             onSnapshot(getPublicCollection('modelos_equip'), async (snapshot) => {
                 if (snapshot.empty && !initializedFlags.modelos) {
                     initializedFlags.modelos = true;
@@ -1204,7 +1193,6 @@
                 renderModelosChips();
             }, (err) => console.error('Snapshot modelos error:', err));
 
-            // 3. Materiais Listener
             onSnapshot(getPublicCollection('materiais'), async (snapshot) => {
                 if (snapshot.empty && !initializedFlags.materiais) {
                     initializedFlags.materiais = true;
@@ -1220,7 +1208,6 @@
                 renderCestas();
             }, (err) => console.error('Snapshot materiais error:', err));
 
-            // 4. Ocorrencias Listener
             onSnapshot(getPublicCollection('ocorrencias'), async (snapshot) => {
                 if (snapshot.empty && !initializedFlags.ocorrencias) {
                     initializedFlags.ocorrencias = true;
@@ -1234,7 +1221,6 @@
                 renderDashboard();
             }, (err) => console.error('Snapshot ocorrencias error:', err));
 
-            // 5. Entradas Listener
             onSnapshot(getPublicCollection('entradas'), async (snapshot) => {
                 if (snapshot.empty && !initializedFlags.entradas) {
                     initializedFlags.entradas = true;
@@ -1247,7 +1233,6 @@
                 renderEntradas();
             }, (err) => console.error('Snapshot entradas error:', err));
 
-            // 6. Saidas Listener
             onSnapshot(getPublicCollection('saidas'), async (snapshot) => {
                 if (snapshot.empty && !initializedFlags.saidas) {
                     initializedFlags.saidas = true;
@@ -1260,7 +1245,6 @@
                 renderSaidas();
             }, (err) => console.error('Snapshot saidas error:', err));
 
-            // 7. Cestas Listener
             onSnapshot(getPublicCollection('cestas'), async (snapshot) => {
                 if (snapshot.empty && !initializedFlags.cestas) {
                     initializedFlags.cestas = true;
@@ -1298,7 +1282,6 @@
             renderTecnicos();
         }
 
-        // --- NAVIGATION & UI HELPERS ---
         window.switchTab = function(tabId) {
             document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
             document.getElementById('tab-' + tabId).classList.remove('hidden');
@@ -1367,7 +1350,6 @@
             const currentTech = techName || document.getElementById('ocTecnico')?.value || '';
             const techBasket = cestas[currentTech] || {};
 
-            // Filter only materials that exist in the technician's basket (or were already saved in edit mode)
             const availableMats = materiais.filter(m => {
                 const saldoTech = parseInt(techBasket[m.nome]) || 0;
                 const wasSelected = selectedList.some(x => x.id === m.id || x.nome === m.nome);
@@ -1593,7 +1575,6 @@
             showToast('Entrada removida e saldo ajustado.');
         };
 
-        // --- EQUIPAMENTOS EM LOTE, MODELOS E SAÍDAS ---
         window.populateModelosSelects = function() {
             const selects = [document.getElementById('entEqModelo'), document.getElementById('eqModelo')];
             selects.forEach(sel => {
@@ -1884,7 +1865,6 @@
             }).join('');
         };
 
-        // --- TAB 3: OCORRÊNCIAS & BAIXAS ---
         window.renderOcorrencias = function() {
             const tbody = document.getElementById('ocorrenciasBody');
             if (!tbody) return;
@@ -1975,7 +1955,6 @@
             });
 
             if (!id) {
-                // Deduct materials from technician basket
                 if (!cestas[tecnico]) cestas[tecnico] = {};
                 for (const item of materiaisUsados) {
                     const atualCesta = parseInt(cestas[tecnico][item.nome]) || 0;
@@ -1983,7 +1962,6 @@
                 }
                 await persistItem('cestas', { id: tecnico, tecnico: tecnico, itens: cestas[tecnico] });
 
-                // Update installed equipment status
                 if (ontNova) {
                     const eqInst = equipamentos.find(eq => eq.serial === ontNova);
                     if (eqInst) {
@@ -1993,7 +1971,6 @@
                     }
                 }
 
-                // Register defective swapped equipment
                 if (ontTroca) {
                     const eqDef = equipamentos.find(eq => eq.serial === ontTroca);
                     if (eqDef) {
@@ -2014,7 +1991,6 @@
                     }
                 }
 
-                // Register removed equipment for reuse
                 if (ontRemocao) {
                     const eqRem = equipamentos.find(eq => eq.serial === ontRemocao);
                     if (eqRem) {
@@ -2083,7 +2059,6 @@
             showToast('Ocorrência excluída.');
         };
 
-        // --- TAB: DASHBOARD / RELATÓRIO MENSAL E GERAL ---
         window.renderDashboard = function() {
             const periodo = document.getElementById('filterPeriodoDash')?.value || 'ALL';
             const techFilter = document.getElementById('filterTechDash')?.value || 'ALL';
@@ -2151,7 +2126,6 @@
             }
         };
 
-        // --- TAB: EQUIPAMENTOS ---
         window.renderEquipamentos = function() {
             const tbody = document.getElementById('equipamentosBody');
             if (!tbody) return;
@@ -2232,7 +2206,6 @@
             showToast('Equipamento removido.');
         };
 
-        // --- TAB: ESTOQUE GERAL DE MATERIAIS ---
         window.renderMateriais = function() {
             const grid = document.getElementById('materiaisGrid');
             if (!grid) return;
@@ -2392,7 +2365,6 @@
             showToast(`Novo tipo de material "${payload.nome}" adicionado!`);
         };
 
-        // --- TAB 5: TÉCNICOS & FUNCIONÁRIOS ---
         window.renderTecnicos = function() {
             document.getElementById('tecnicosGrid').innerHTML = tecnicos.map(t => `
                 <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-start justify-between">
@@ -2466,7 +2438,6 @@
             showToast('Funcionário removido.');
         };
 
-        // Start App & Sync
         window.addEventListener('DOMContentLoaded', () => {
             initCloudSync();
         });
