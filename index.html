@@ -1,0 +1,2394 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JS SSA - Gestão Integrada de Estoque & Técnicos</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            900: '#1e3a8a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Scrollbar for sleek tables */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .tab-active { border-bottom: 2px solid #2563eb; color: #2563eb; font-weight: 600; }
+        .fade-in { animation: fadeIn 0.2s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center gap-3">
+                    <div class="bg-brand-600 text-white p-2 rounded-lg shadow-sm">
+                        <i class="fa-solid fa-network-wired text-lg"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-bold text-slate-900 text-lg leading-tight">JS SSA <span class="text-brand-600">Control</span></h1>
+                        <p class="text-xs text-slate-500">Equipamentos, Materiais & Produtividade Técnica</p>
+                    </div>
+                </div>
+
+                <!-- Quick Action Button -->
+                <div class="flex items-center gap-3">
+                    <span id="syncStatus" class="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Conectando...
+                    </span>
+                    <button onclick="exportBackup()" title="Baixar cópia de segurança dos dados" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-medium px-3 py-2 rounded-lg border border-slate-300 transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-download"></i>
+                        <span class="hidden md:inline">Backup</span>
+                    </button>
+                    <button onclick="openModal('modalOcorrencia')" class="bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-4 py-2 rounded-lg shadow-sm transition flex items-center gap-2">
+                        <i class="fa-solid fa-plus"></i>
+                        <span class="hidden sm:inline">Lançar Ocorrência / Baixa</span>
+                        <span class="sm:hidden">Lançar</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Navigation Tabs -->
+            <nav class="flex space-x-5 overflow-x-auto no-scrollbar pt-1" id="mainNav">
+                <button onclick="switchTab('entradas')" data-tab="entradas" class="nav-btn tab-active py-3 px-1 text-sm whitespace-nowrap flex items-center gap-2 transition">
+                    <i class="fa-solid fa-truck-ramp-box"></i> 1. Entrada Estoque
+                </button>
+                <button onclick="switchTab('saidas')" data-tab="saidas" class="nav-btn py-3 px-1 text-sm text-slate-500 hover:text-slate-700 whitespace-nowrap flex items-center gap-2 transition">
+                    <i class="fa-solid fa-basket-shopping"></i> 2. Saída & Cesta Técnicos
+                </button>
+                <button onclick="switchTab('ocorrencias')" data-tab="ocorrencias" class="nav-btn py-3 px-1 text-sm text-slate-500 hover:text-slate-700 whitespace-nowrap flex items-center gap-2 transition">
+                    <i class="fa-solid fa-clipboard-list"></i> 3. Ocorrências & Baixas
+                </button>
+                <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn py-3 px-1 text-sm text-slate-500 hover:text-slate-700 whitespace-nowrap flex items-center gap-2 transition">
+                    <i class="fa-solid fa-chart-pie"></i> Relatório Mensal / Geral
+                </button>
+                <button onclick="switchTab('equipamentos')" data-tab="equipamentos" class="nav-btn py-3 px-1 text-sm text-slate-500 hover:text-slate-700 whitespace-nowrap flex items-center gap-2 transition">
+                    <i class="fa-solid fa-router"></i> Equipamentos (Novo/Reuso)
+                </button>
+                <button onclick="switchTab('materiais')" data-tab="materiais" class="nav-btn py-3 px-1 text-sm text-slate-500 hover:text-slate-700 whitespace-nowrap flex items-center gap-2 transition">
+                    <i class="fa-solid fa-boxes-stacked"></i> Estoque Geral
+                </button>
+                <button onclick="switchTab('cadastro_materiais')" data-tab="cadastro_materiais" class="nav-btn py-3 px-1 text-sm text-slate-500 hover:text-slate-700 whitespace-nowrap flex items-center gap-2 transition">
+                    <i class="fa-solid fa-tags"></i> Tipos de Materiais
+                </button>
+                <button onclick="switchTab('tecnicos')" data-tab="tecnicos" class="nav-btn py-3 px-1 text-sm text-slate-500 hover:text-slate-700 whitespace-nowrap flex items-center gap-2 transition">
+                    <i class="fa-solid fa-users-gear"></i> Técnicos
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        <!-- Toast Notification Box (Replaces alert) -->
+        <div id="toastBox" class="fixed bottom-5 right-5 z-50 hidden transform transition-all duration-300">
+            <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-3 text-sm font-medium">
+                <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400 text-base"></i>
+                <span id="toastMessage">Operação realizada com sucesso!</span>
+            </div>
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- ABA 1: ENTRADA DE MATERIAIS NO ESTOQUE (INICIAL)          -->
+        <!-- ========================================================= -->
+        <section id="tab-entradas" class="tab-content fade-in space-y-6">
+            <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4 pb-3 border-b border-slate-100">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 text-xs flex items-center justify-center font-bold">1</span>
+                            Entrada de Materiais no Almoxarifado
+                        </h2>
+                        <p class="text-xs text-slate-500 mt-0.5">Registre toda chegada de material; o saldo é somado automaticamente ao Estoque Geral</p>
+                    </div>
+                </div>
+
+                <!-- Inline Fast Entry Form -->
+                <form id="formEntrada" onsubmit="saveEntrada(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3 items-end">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Data *</label>
+                        <input type="date" id="entData" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-sm">
+                    </div>
+                    <div class="lg:col-span-2">
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Material / Equipamento *</label>
+                        <select id="entMaterial" onchange="syncUnidadeSelect('entMaterial', 'entUnidade')" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-sm"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Quantidade *</label>
+                        <input type="number" id="entQtd" min="1" required placeholder="Ex: 100" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Unidade *</label>
+                        <select id="entUnidade" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-sm">
+                            <option value="un">Unidades (un)</option>
+                            <option value="m">Metros (m)</option>
+                            <option value="pct">Pacote (pct)</option>
+                            <option value="cx">Caixa (cx)</option>
+                            <option value="bob">Bobina (bob)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Quem Entregou *</label>
+                        <input type="text" id="entEntregou" required placeholder="Fornecedor / Portador" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Quem Recebeu *</label>
+                        <input type="text" id="entRecebeu" required placeholder="Responsável Almox." class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-sm">
+                    </div>
+                    <div class="sm:col-span-2 lg:col-span-7 flex justify-end gap-2 pt-2">
+                        <input type="hidden" id="entEditId">
+                        <button type="button" id="btnCancelEditEntrada" onclick="cancelEditEntrada()" class="hidden bg-slate-200 hover:bg-slate-300 text-slate-700 text-sm font-medium px-4 py-2 rounded-lg transition">
+                            Cancelar Edição
+                        </button>
+                        <button type="submit" id="btnSubmitEntrada" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium px-5 py-2 rounded-lg shadow-sm transition flex items-center gap-2">
+                            <i class="fa-solid fa-plus-circle"></i> Registrar Entrada de Material
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Entrada Exclusiva de Equipamentos Serializados (Login 4 Dígitos) -->
+            <div class="bg-white p-5 rounded-xl border border-brand-200 shadow-sm">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4 pb-3 border-b border-slate-100">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-full bg-brand-100 text-brand-700 text-xs flex items-center justify-center font-bold"><i class="fa-solid fa-router"></i></span>
+                            Entrada Geral de Equipamentos em Lote (Login 4 Dígitos)
+                        </h2>
+                        <p class="text-xs text-slate-500 mt-0.5">Adicione caixas em lote (ex: 24 equipamentos de 8524 a 8547) informando a data, modelo e faixa de login</p>
+                    </div>
+                    <button type="button" onclick="switchTab('equipamentos')" class="text-xs font-semibold text-brand-600 hover:text-brand-800 bg-brand-50 px-3 py-1.5 rounded-lg border border-brand-200">
+                        <i class="fa-solid fa-gear mr-1"></i> Gerenciar Modelos
+                    </button>
+                </div>
+
+                <form id="formEntradaEquip" onsubmit="saveEntradaEquipamentoLote(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-8 gap-3 items-end">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Data Inclusão *</label>
+                        <input type="date" id="entEqData" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-sm">
+                    </div>
+                    <div class="lg:col-span-2">
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Modelo do Equipamento *</label>
+                        <select id="entEqModelo" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-sm font-medium"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Login Inicial (4 díg.) *</label>
+                        <input type="text" id="entEqLoginInicio" maxlength="4" pattern="\d{4}" oninput="autoFillLote24()" required placeholder="Ex: 8524" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-sm font-bold tracking-wider">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Login Final (4 díg.) *</label>
+                        <input type="text" id="entEqLoginFim" maxlength="4" pattern="\d{4}" oninput="updateLotePreview()" required placeholder="Ex: 8547" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-sm font-bold tracking-wider">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Condição *</label>
+                        <select id="entEqStatus" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-sm">
+                            <option value="Novo">🟢 Novo</option>
+                            <option value="Reuso">🟡 Reuso</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Quem Entregou *</label>
+                        <input type="text" id="entEqEntregou" required placeholder="Fornecedor" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Quem Recebeu *</label>
+                        <input type="text" id="entEqRecebeu" required placeholder="Responsável" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-sm">
+                    </div>
+                    <div class="sm:col-span-2 lg:col-span-8 flex flex-col sm:flex-row justify-between items-center gap-2 pt-2">
+                        <span id="lotePreviewText" class="text-xs font-semibold text-brand-700 bg-brand-50 px-3 py-1.5 rounded-lg border border-brand-200">
+                            Dica: Para 1 unidade, repita o mesmo login no início e no fim. Ao digitar o início, sugerimos +23 (lote de 24).
+                        </span>
+                        <button type="submit" class="w-full sm:w-auto bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-5 py-2 rounded-lg shadow-sm transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-layer-group"></i> Dar Entrada no Lote de Equipamentos
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Histórico de Entradas -->
+            <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="p-4 border-b border-slate-200 bg-slate-50/50 flex justify-between items-center">
+                    <h3 class="font-semibold text-slate-800 text-sm">Histórico de Entradas no Estoque</h3>
+                    <span class="text-xs text-slate-500" id="entradasCount">0 registros</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
+                                <th class="py-3 px-4">Data</th>
+                                <th class="py-3 px-4">Material</th>
+                                <th class="py-3 px-4 text-center">Quantidade</th>
+                                <th class="py-3 px-4">Quem Entregou</th>
+                                <th class="py-3 px-4">Quem Recebeu</th>
+                                <th class="py-3 px-4 text-right">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="entradasBody" class="divide-y divide-slate-200 text-sm"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- ABA 2: SAÍDA DE MATERIAIS PARA TÉCNICOS & CESTA           -->
+        <!-- ========================================================= -->
+        <section id="tab-saidas" class="tab-content hidden fade-in space-y-6">
+            <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                <div class="mb-4 pb-3 border-b border-slate-100">
+                    <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-full bg-brand-100 text-brand-700 text-xs flex items-center justify-center font-bold">2</span>
+                        Entrega de Materiais / Equipamentos para Técnico (Abastecer Cesta)
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Ao entregar material ao técnico, o saldo entra na Cesta individual dele e é abatido automaticamente nas baixas</p>
+                </div>
+
+                <form id="formSaida" onsubmit="saveSaida(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Data de Entrega *</label>
+                        <input type="date" id="saiData" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Técnico *</label>
+                        <select id="saiTecnico" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-sm"></select>
+                    </div>
+                    <div class="lg:col-span-2">
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Tipo de Material / Equipamento *</label>
+                        <select id="saiMaterial" onchange="syncUnidadeSelect('saiMaterial', 'saiUnidade')" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-sm"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Qtd ou Nº Físico *</label>
+                        <input type="text" id="saiQtdSerial" required placeholder="Ex: 20 ou #7590" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Unidade *</label>
+                        <select id="saiUnidade" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-sm">
+                            <option value="un">Unidades (un)</option>
+                            <option value="m">Metros (m)</option>
+                            <option value="pct">Pacote (pct)</option>
+                            <option value="cx">Caixa (cx)</option>
+                            <option value="bob">Bobina (bob)</option>
+                        </select>
+                    </div>
+                    <div class="sm:col-span-2 lg:col-span-6 flex justify-end pt-2">
+                        <button type="submit" class="bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-5 py-2 rounded-lg shadow-sm transition flex items-center gap-2">
+                            <i class="fa-solid fa-basket-shopping"></i> Entregar Material para Cesta
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Entrega de Equipamento Serializado (Login 4 Dígitos) para Caixa do Técnico -->
+            <div class="bg-white p-5 rounded-xl border border-emerald-200 shadow-sm">
+                <div class="mb-4 pb-3 border-b border-slate-100">
+                    <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 text-xs flex items-center justify-center font-bold"><i class="fa-solid fa-router"></i></span>
+                        Lançar Equipamento Serializado na Caixa / Cesta do Técnico
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Selecione o técnico e o equipamento disponível pelo Login de 4 dígitos para transferir para a caixa dele</p>
+                </div>
+
+                <form id="formSaidaEquip" onsubmit="saveSaidaEquipamento(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Data Entrega *</label>
+                        <input type="date" id="saiEqData" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Técnico *</label>
+                        <select id="saiEqTecnico" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-sm"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Login (4 Dígitos) *</label>
+                        <select id="saiEqSelect" onchange="syncSaidaEquipModelo()" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-sm font-bold tracking-wider"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Modelo / Condição</label>
+                        <input type="text" id="saiEqModeloView" readonly placeholder="Selecione o login" class="w-full bg-slate-100 border border-slate-300 rounded-lg p-2 text-sm font-medium text-slate-700">
+                    </div>
+                    <div>
+                        <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium px-4 py-2 rounded-lg shadow-sm transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-box-open"></i> Enviar p/ Caixa
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Cesta Atual de Cada Técnico -->
+            <div>
+                <h3 class="font-bold text-slate-800 text-sm mb-3 flex items-center gap-2">
+                    <i class="fa-solid fa-toolbox text-brand-600"></i> Cesta Atual por Técnico (Saldo em Posse)
+                </h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="cestasGrid"></div>
+            </div>
+
+            <!-- Histórico de Entregas aos Técnicos -->
+            <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="p-4 border-b border-slate-200 bg-slate-50/50">
+                    <h3 class="font-semibold text-slate-800 text-sm">Histórico de Saídas para Técnicos</h3>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
+                                <th class="py-3 px-4">Data Entrega</th>
+                                <th class="py-3 px-4">Técnico</th>
+                                <th class="py-3 px-4">Material / Equipamento</th>
+                                <th class="py-3 px-4 text-center">Qtd / Serial</th>
+                                <th class="py-3 px-4 text-right">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="saidasBody" class="divide-y divide-slate-200 text-sm"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- ABA 3: OCORRÊNCIAS & BAIXAS DE MATERIAL                   -->
+        <!-- ========================================================= -->
+        <section id="tab-ocorrencias" class="tab-content hidden fade-in space-y-4">
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div>
+                    <h2 class="text-base font-semibold text-slate-800">Ocorrências Diárias & Baixas de Estoque</h2>
+                    <p class="text-xs text-slate-500">Cada baixa lançada reduz automaticamente a Cesta do Técnico e o Estoque Geral</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                    <input type="text" id="searchOcorrencia" onkeyup="renderOcorrencias()" placeholder="Buscar cliente, contrato ou técnico..." class="bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 text-sm w-full sm:w-64">
+                    <button onclick="openModal('modalOcorrencia')" class="bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-4 py-1.5 rounded-lg shadow-sm transition flex items-center gap-2">
+                        <i class="fa-solid fa-plus"></i> Nova Baixa
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
+                                <th class="py-3 px-4">Data</th>
+                                <th class="py-3 px-4">Contrato / Cliente</th>
+                                <th class="py-3 px-4">Tipo Ordem</th>
+                                <th class="py-3 px-4">Técnico</th>
+                                <th class="py-3 px-4">Equipamentos (ONT)</th>
+                                <th class="py-3 px-4">Materiais</th>
+                                <th class="py-3 px-4 text-right">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ocorrenciasBody" class="divide-y divide-slate-200 text-sm"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- ABA: VISÃO GERAL & CONSUMO POR TÉCNICO (MENSAL / GERAL)   -->
+        <!-- ========================================================= -->
+        <section id="tab-dashboard" class="tab-content hidden fade-in space-y-6">
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div>
+                    <h2 class="text-base font-bold text-slate-800">Consumo de Materiais por Técnico (Mensal e Geral)</h2>
+                    <p class="text-xs text-slate-500">Acompanhe o uso individual de equipamentos novos, reuso, conectores e cabo drop</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <select id="filterPeriodoDash" onchange="renderDashboard()" class="bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-medium">
+                        <option value="ALL">📅 Visão Geral (Todos os Meses)</option>
+                        <option value="2026-01">Janeiro / 2026</option>
+                        <option value="2026-12">Dezembro / 2026</option>
+                    </select>
+                    <select id="filterTechDash" onchange="renderDashboard()" class="bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-medium">
+                        <option value="ALL">👷 Todos os Técnicos</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- KPI Cards -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4" id="dashboardKpis"></div>
+
+            <!-- Tabela de Consumo por Técnico -->
+            <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="p-4 border-b border-slate-200 bg-slate-50/50">
+                    <h3 class="font-semibold text-slate-800 text-sm">Detalhamento de Consumo por Técnico</h3>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
+                                <th class="py-3 px-4">Técnico</th>
+                                <th class="py-3 px-4 text-center">Ordens</th>
+                                <th class="py-3 px-4 text-center">ONT Nova</th>
+                                <th class="py-3 px-4 text-center">ONT Reuso/Troca</th>
+                                <th class="py-3 px-4 text-center">ONT Retirada</th>
+                                <th class="py-3 px-4 text-center">Conectores</th>
+                                <th class="py-3 px-4 text-center">Cabo Drop (m)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="techReportBody" class="divide-y divide-slate-200 text-sm"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- ABA: EQUIPAMENTOS (NOVO / REUSO / INSTALADO)              -->
+        <!-- ========================================================= -->
+        <section id="tab-equipamentos" class="tab-content hidden fade-in space-y-4">
+            <!-- Cadastro Rápido de Modelos de Equipamento -->
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-3">
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-tags text-brand-600"></i> Modelos de Equipamentos Cadastrados
+                        </h3>
+                        <p class="text-xs text-slate-500">Cadastre os modelos (ex: TP-Link XC330, ONT Dual Band) para usar na entrada em lote</p>
+                    </div>
+                    <form onsubmit="addModeloEquipamento(event)" class="flex items-center gap-2 w-full sm:w-auto">
+                        <input type="text" id="novoModeloNome" required placeholder="Ex: TP-Link Modelo XC330" class="bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 text-sm w-full sm:w-64">
+                        <button type="submit" class="bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold px-3.5 py-2 rounded-lg whitespace-nowrap">
+                            + Adicionar Modelo
+                        </button>
+                    </form>
+                </div>
+                <div id="modelosChips" class="flex flex-wrap gap-2"></div>
+            </div>
+
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div>
+                    <h2 class="text-base font-semibold text-slate-800">Controle de Equipamentos (Login 4 Dígitos)</h2>
+                    <p class="text-xs text-slate-500">Rastreamento individual de ONTs/Roteadores Novos, Reuso, na Caixa do Técnico, Instalados e Defeito</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <select id="filterEquipStatus" onchange="renderEquipamentos()" class="bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 text-sm">
+                        <option value="ALL">Todos os Status</option>
+                        <option value="Novo">🟢 Novo</option>
+                        <option value="Reuso">🟡 Reuso</option>
+                        <option value="Instalado">🔵 Instalado</option>
+                        <option value="Defeito">🔴 Defeito</option>
+                    </select>
+                    <button onclick="openEquipModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium px-4 py-1.5 rounded-lg shadow-sm transition flex items-center gap-2">
+                        <i class="fa-solid fa-plus"></i> Avulso
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
+                                <th class="py-3 px-4">Login (4 Dígitos)</th>
+                                <th class="py-3 px-4">Modelo</th>
+                                <th class="py-3 px-4">Condição / Status</th>
+                                <th class="py-3 px-4">Localização / Caixa</th>
+                                <th class="py-3 px-4">Data Inclusão</th>
+                                <th class="py-3 px-4 text-right">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="equipamentosBody" class="divide-y divide-slate-200 text-sm"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- ABA 4: MATERIAIS NÃO SERIALIZADOS (INSUMOS)               -->
+        <!-- ========================================================= -->
+        <section id="tab-materiais" class="tab-content hidden fade-in space-y-4">
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div>
+                    <h2 class="text-base font-semibold text-slate-800">Estoque de Materiais Não Serializados</h2>
+                    <p class="text-xs text-slate-500">Conectores, Cabo Drop, Esticadores, Alças, Abraçadeiras e insumos gerais</p>
+                </div>
+                <button onclick="openMaterialModal()" class="bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-4 py-2 rounded-lg shadow-sm transition flex items-center gap-2">
+                    <i class="fa-solid fa-plus"></i> Adicionar Material
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="materiaisGrid">
+                <!-- Populated by JS -->
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- ABA: CADASTRO DE TIPOS DE MATERIAIS / INSUMOS             -->
+        <!-- ========================================================= -->
+        <section id="tab-cadastro_materiais" class="tab-content hidden fade-in space-y-6">
+            <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                <div class="mb-4 pb-3 border-b border-slate-100">
+                    <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-tags text-brand-600"></i> Cadastrar Novo Tipo de Material / Insumo
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Adicione novos insumos (ex: Conector UPC, Cabo Drop, Esticador) para usar nas entradas, cestas dos técnicos e baixas</p>
+                </div>
+
+                <form id="formNovoTipoMaterial" onsubmit="saveTipoMaterialInline(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+                    <div class="lg:col-span-2">
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Nome do Insumo / Material *</label>
+                        <input type="text" id="tipoMatNome" required placeholder="Ex: Conector Óptico UPC Azul" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Unidade Padrão *</label>
+                        <select id="tipoMatUnidade" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-sm">
+                            <option value="un">Unidades (un)</option>
+                            <option value="m">Metros (m)</option>
+                            <option value="pct">Pacotes (pct)</option>
+                            <option value="cx">Caixas (cx)</option>
+                            <option value="bob">Bobinas (bob)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Saldo Inicial</label>
+                        <input type="number" id="tipoMatQtd" value="0" min="0" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Estoque Mínimo</label>
+                        <input type="number" id="tipoMatMinimo" value="50" min="0" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-sm">
+                    </div>
+                    <div class="sm:col-span-2 lg:col-span-5 flex justify-end pt-2">
+                        <button type="submit" class="bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-5 py-2 rounded-lg shadow-sm transition flex items-center gap-2">
+                            <i class="fa-solid fa-plus-circle"></i> Adicionar Tipo de Material
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="p-4 border-b border-slate-200 bg-slate-50/50 flex justify-between items-center">
+                    <h3 class="font-semibold text-slate-800 text-sm">Catálogo de Materiais & Insumos Cadastrados</h3>
+                    <span class="text-xs text-slate-500" id="tiposMatCount">0 itens</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
+                                <th class="py-3 px-4">Nome do Material / Insumo</th>
+                                <th class="py-3 px-4 text-center">Unidade</th>
+                                <th class="py-3 px-4 text-center">Saldo Almoxarifado</th>
+                                <th class="py-3 px-4 text-center">Alerta Mínimo</th>
+                                <th class="py-3 px-4 text-right">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tiposMateriaisBody" class="divide-y divide-slate-200 text-sm"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- ABA 5: TÉCNICOS & FUNCIONÁRIOS                            -->
+        <!-- ========================================================= -->
+        <section id="tab-tecnicos" class="tab-content hidden fade-in space-y-4">
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div>
+                    <h2 class="text-base font-semibold text-slate-800">Equipe Técnica & Funcionários</h2>
+                    <p class="text-xs text-slate-500">Cadastre ou edite técnicos responsáveis pelas instalações, reparos e retiradas</p>
+                </div>
+                <button onclick="openTechModal()" class="bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-4 py-2 rounded-lg shadow-sm transition flex items-center gap-2">
+                    <i class="fa-solid fa-user-plus"></i> Novo Funcionário / Técnico
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" id="tecnicosGrid">
+                <!-- Populated by JS -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- MODALS FOR ADDING & EDITING DATA                                      -->
+    <!-- ===================================================================== -->
+
+    <!-- Modal: Lançar / Editar Ocorrência -->
+    <div id="modalOcorrencia" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <div class="p-5 border-b border-slate-200 flex justify-between items-center sticky top-0 bg-white">
+                <h3 class="font-bold text-slate-800 text-lg" id="modalOcorrenciaTitle">Nova Ocorrência & Baixa de Material</h3>
+                <button onclick="closeModal('modalOcorrencia')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <form id="formOcorrencia" onsubmit="saveOcorrencia(event)" class="p-5 space-y-4">
+                <input type="hidden" id="ocId">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Data *</label>
+                        <input type="date" id="ocData" required class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Contrato ID</label>
+                        <input type="text" id="ocContrato" placeholder="Ex: 6514" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Motivo / Tipo de OS *</label>
+                        <select id="ocTipo" required class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                            <option value="INSTALAÇÃO">INSTALAÇÃO</option>
+                            <option value="SUPORTE">SUPORTE</option>
+                            <option value="MUDANÇA DE ENDEREÇO">MUDANÇA DE ENDEREÇO</option>
+                            <option value="REATIVAÇÃO">REATIVAÇÃO</option>
+                            <option value="RETIRADA">RETIRADA</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Nome do Cliente *</label>
+                        <input type="text" id="ocCliente" required placeholder="Nome completo" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Bairro *</label>
+                        <input type="text" id="ocBairro" required placeholder="Ex: SAO CAETANO, BOA VISTA" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Técnico Responsável *</label>
+                        <select id="ocTecnico" onchange="onOcorrenciaTechChange()" required class="w-full border border-slate-300 rounded-lg p-2 text-sm"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Rede</label>
+                        <input type="text" id="ocRede" value="JS SSA" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                    </div>
+                </div>
+
+                <div class="border-t border-slate-200 pt-3">
+                    <h4 class="text-xs font-bold uppercase text-brand-600 mb-3">Equipamento Serializado (Caixa do Técnico)</h4>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Login Instalado (Da Caixa) *</label>
+                            <select id="ocOntNova" class="w-full border border-slate-300 rounded-lg p-2 text-sm font-bold tracking-wider bg-slate-50">
+                                <option value="">Nenhum equipamento usado</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Login Retirado c/ Defeito</label>
+                            <input type="text" id="ocOntTroca" maxlength="4" placeholder="Ex: 3846" class="w-full border border-slate-300 rounded-lg p-2 text-sm font-bold tracking-wider">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Login Retirada (Reuso)</label>
+                            <input type="text" id="ocOntRemocao" maxlength="4" placeholder="Ex: 4288" class="w-full border border-slate-300 rounded-lg p-2 text-sm font-bold tracking-wider">
+                        </div>
+                    </div>
+                    <div class="mt-3">
+                        <label class="block text-xs font-medium text-rose-700 mb-1">Motivo / Ocorrido (Em caso de Troca com Defeito)</label>
+                        <input type="text" id="ocMotivoDefeito" placeholder="Ex: Não liga, porta LAN queimada, sem sinal óptico..." class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                    </div>
+                </div>
+
+                <div class="border-t border-slate-200 pt-3">
+                    <div class="flex items-center justify-between mb-2">
+                        <h4 class="text-xs font-bold uppercase text-brand-600">Materiais na Cesta do Técnico</h4>
+                        <span class="text-[11px] text-slate-500">Exibindo apenas itens disponíveis com o técnico</span>
+                    </div>
+                    <div id="ocMateriaisChecklist" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-56 overflow-y-auto p-2 bg-slate-50 rounded-xl border border-slate-200">
+                        <!-- Populated dynamically with only materials in the selected technician's basket -->
+                    </div>
+                    <div class="mt-3">
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Observações Gerais</label>
+                        <input type="text" id="ocObs" placeholder="Ex: ONU+TPLINK, detalhes do atendimento..." class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                    </div>
+                    <p class="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2 mt-3">
+                        <i class="fa-solid fa-circle-info mr-1"></i> Ao salvar, o sistema retira o Login de 4 dígitos da <strong>Caixa do Técnico</strong> e abate todos os materiais marcados tanto da <strong>Cesta do Técnico</strong> quanto do <strong>Estoque Geral</strong>.
+                    </p>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-4 border-t border-slate-200">
+                    <button type="button" onclick="closeModal('modalOcorrencia')" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Cancelar</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-medium text-white bg-brand-600 hover:bg-brand-700 rounded-lg shadow-sm">Salvar Registro</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Adicionar / Editar Equipamento -->
+    <div id="modalEquip" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full">
+            <div class="p-5 border-b border-slate-200 flex justify-between items-center">
+                <h3 class="font-bold text-slate-800 text-lg" id="modalEquipTitle">Cadastrar Equipamento</h3>
+                <button onclick="closeModal('modalEquip')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <form id="formEquip" onsubmit="saveEquipamento(event)" class="p-5 space-y-4">
+                <input type="hidden" id="eqId">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Nº Físico / Serial *</label>
+                    <input type="text" id="eqSerial" required placeholder="Ex: 7585 ou SN-98231" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Modelo / Tipo *</label>
+                    <select id="eqModelo" class="w-full border border-slate-300 rounded-lg p-2 text-sm"></select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Status / Condição *</label>
+                    <select id="eqStatus" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                        <option value="Novo">🟢 Novo (Em Estoque)</option>
+                        <option value="Reuso">🟡 Reuso (Pronto para instalar)</option>
+                        <option value="Instalado">🔵 Instalado em Cliente</option>
+                        <option value="Defeito">🔴 Defeito / Aguardando Triagem</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Portador / Localização Atual</label>
+                    <input type="text" id="eqLocal" placeholder="Ex: Estoque Central, Carro Antônio, Cliente #6514" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                </div>
+                <div class="flex justify-end gap-2 pt-3 border-t border-slate-200">
+                    <button type="button" onclick="closeModal('modalEquip')" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Cancelar</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg">Salvar Equipamento</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Adicionar / Editar Material Não Serializado -->
+    <div id="modalMaterial" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full">
+            <div class="p-5 border-b border-slate-200 flex justify-between items-center">
+                <h3 class="font-bold text-slate-800 text-lg" id="modalMatTitle">Adicionar / Editar Material</h3>
+                <button onclick="closeModal('modalMaterial')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <form id="formMaterial" onsubmit="saveMaterial(event)" class="p-5 space-y-4">
+                <input type="hidden" id="matId">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Nome do Material *</label>
+                    <input type="text" id="matNome" required placeholder="Ex: Conector APC Verde" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Quantidade em Estoque *</label>
+                        <input type="number" id="matQtd" required min="0" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Unidade *</label>
+                        <select id="matUnidade" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                            <option value="un">Unidades (un)</option>
+                            <option value="m">Metros (m)</option>
+                            <option value="pct">Pacotes (pct)</option>
+                            <option value="cx">Caixas (cx)</option>
+                            <option value="bob">Bobinas (bob)</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Estoque Mínimo (Alerta)</label>
+                    <input type="number" id="matMinimo" value="50" min="0" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                </div>
+                <div class="flex justify-end gap-2 pt-3 border-t border-slate-200">
+                    <button type="button" onclick="closeModal('modalMaterial')" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Cancelar</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-medium text-white bg-brand-600 hover:bg-brand-700 rounded-lg">Salvar Material</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Adicionar / Editar Técnico -->
+    <div id="modalTech" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full">
+            <div class="p-5 border-b border-slate-200 flex justify-between items-center">
+                <h3 class="font-bold text-slate-800 text-lg" id="modalTechTitle">Cadastrar Funcionário / Técnico</h3>
+                <button onclick="closeModal('modalTech')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <form id="formTech" onsubmit="saveTech(event)" class="p-5 space-y-4">
+                <input type="hidden" id="techId">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Nome do Técnico / Funcionário *</label>
+                    <input type="text" id="techNome" required placeholder="Ex: ANTÔNIO" class="w-full border border-slate-300 rounded-lg p-2 text-sm uppercase">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Função / Cargo *</label>
+                    <select id="techCargo" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                        <option value="Técnico de Instalação & Reparo">Técnico de Instalação & Reparo</option>
+                        <option value="Técnico de Retirada">Técnico de Retirada</option>
+                        <option value="Técnico de Rede Externa">Técnico de Rede Externa</option>
+                        <option value="Almoxarife / Controle">Almoxarife / Controle</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Telefone / Contato</label>
+                    <input type="text" id="techTelefone" placeholder="(71) 99999-9999" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Status</label>
+                    <select id="techAtivo" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                        <option value="Ativo">Ativo</option>
+                        <option value="Férias / Afastado">Férias / Afastado</option>
+                    </select>
+                </div>
+                <div class="flex justify-end gap-2 pt-3 border-t border-slate-200">
+                    <button type="button" onclick="closeModal('modalTech')" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Cancelar</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-medium text-white bg-brand-600 hover:bg-brand-700 rounded-lg">Salvar Funcionário</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- APPLICATION LOGIC & INITIAL REALISTIC DATASET FROM YOUR SHEETS        -->
+    <!-- ===================================================================== -->
+    <!-- APPLICATION LOGIC & CLOUD AUTO-SAVE SYNC                              -->
+    <!-- ===================================================================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Firebase Configuration & Auth Setup
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'js-ssa-control-app';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+        
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+
+        // Default seed data (used only on first boot if database is empty)
+        const defaultTecnicos = [
+            { id: 't1', nome: 'ANTÔNIO', cargo: 'Técnico de Instalação & Reparo', telefone: '(71) 98812-3401', ativo: 'Ativo' },
+            { id: 't2', nome: 'DIOGO', cargo: 'Técnico de Instalação & Reparo', telefone: '(71) 98812-3402', ativo: 'Ativo' },
+            { id: 't3', nome: 'JHONATTA', cargo: 'Técnico de Retirada', telefone: '(71) 98812-3403', ativo: 'Ativo' },
+            { id: 't4', nome: 'VITOR', cargo: 'Técnico de Instalação & Reparo', telefone: '(71) 98812-3404', ativo: 'Ativo' },
+            { id: 't5', nome: 'ERICO', cargo: 'Técnico de Instalação & Reparo', telefone: '(71) 98812-3405', ativo: 'Ativo' },
+            { id: 't6', nome: 'HUGO', cargo: 'Técnico de Instalação & Reparo', telefone: '(71) 98812-3406', ativo: 'Ativo' }
+        ];
+
+        const defaultEquipamentos = [
+            { id: 'e1', serial: '7582', modelo: 'ONT Dual Band', status: 'Instalado', local: 'Cliente #6514 (WESLEI)', data: '2026-01-05' },
+            { id: 'e2', serial: '7579', modelo: 'ONT Dual Band', status: 'Instalado', local: 'Cliente #6514 (NATHALIA)', data: '2026-01-05' },
+            { id: 'e3', serial: '7578', modelo: 'ONT Dual Band', status: 'Instalado', local: 'Cliente #6518 (ROSEMERE)', data: '2026-01-05' },
+            { id: 'e4', serial: '3846', modelo: 'ONT Dual Band', status: 'Reuso', local: 'Estoque Central (Triado)', data: '2026-01-02' },
+            { id: 'e5', serial: '3101', modelo: 'ONT Askey', status: 'Reuso', local: 'Veículo ANTÔNIO', data: '2026-01-03' }
+        ];
+
+        const defaultMateriais = [
+            { id: 'm1', nome: 'Conector Óptico APC (Novo)', qtd: 420, unidade: 'un', minimo: 100 },
+            { id: 'm2', nome: 'Cabo Drop Compacto 1FO', qtd: 3100, unidade: 'm', minimo: 500 },
+            { id: 'm3', nome: 'Esticador / Cunha Drop', qtd: 250, unidade: 'un', minimo: 50 },
+            { id: 'm4', nome: 'Abraçadeira Nylon (Pct 100)', qtd: 45, unidade: 'pct', minimo: 10 }
+        ];
+
+        const defaultOcorrencias = [
+            {
+                id: 'oc1',
+                data: '2026-01-05',
+                contrato: '6514',
+                cliente: 'WESLEI ALMEIDA DOS SANTOS',
+                bairro: 'FAZENDA GRANDE',
+                rede: 'JS SSA',
+                tipo: 'INSTALAÇÃO',
+                tecnico: 'ANTÔNIO',
+                ontNova: '7582',
+                ontTroca: '',
+                ontRemocao: '',
+                motivoDefeito: '',
+                conectNovo: 2,
+                drop: 94,
+                materiaisUsados: [
+                    { id: 'm1', nome: 'Conector Óptico APC (Novo)', qtd: 2, unidade: 'un' },
+                    { id: 'm2', nome: 'Cabo Drop Compacto 1FO', qtd: 94, unidade: 'm' }
+                ],
+                obs: ''
+            }
+        ];
+
+        // Live In-Memory State (restored from local cache first, then synced with Firestore)
+        const CACHE_PREFIX = 'js_ssa_cache_v1_';
+        function loadCache(key, fallback) {
+            try {
+                const raw = window.name && window.name.startsWith(CACHE_PREFIX)
+                    ? JSON.parse(window.name.slice(CACHE_PREFIX.length))[key]
+                    : null;
+                return raw !== undefined && raw !== null ? raw : fallback;
+            } catch (_) {
+                return fallback;
+            }
+        }
+        function saveWindowCache() {
+            try {
+                const stateObj = {
+                    tecnicos,
+                    equipamentos,
+                    modelosEquipamentos,
+                    materiais,
+                    ocorrencias,
+                    entradas,
+                    saidas,
+                    cestas
+                };
+                window.name = CACHE_PREFIX + JSON.stringify(stateObj);
+            } catch (_) {}
+        }
+
+        let tecnicos = loadCache('tecnicos', [...defaultTecnicos]);
+        let equipamentos = loadCache('equipamentos', [...defaultEquipamentos]);
+        let modelosEquipamentos = loadCache('modelosEquipamentos', [
+            'TP-Link Modelo XC330',
+            'ONT Dual Band',
+            'ONT Bridge / ONU',
+            'ONT Askey',
+            'ONT Easylink',
+            'ONT Huawei',
+            'ONT ZTE'
+        ]);
+        let materiais = loadCache('materiais', [...defaultMateriais]);
+        let ocorrencias = loadCache('ocorrencias', [...defaultOcorrencias]);
+        let entradas = loadCache('entradas', [
+            { id: 'ent1', data: '2026-01-02', materialId: 'm1', materialNome: 'Conector Óptico APC (Novo)', qtd: 500, unidade: 'un', entregou: 'Distribuidora Fibra', recebeu: 'Almoxarifado JS' },
+            { id: 'ent2', data: '2026-01-02', materialId: 'm2', materialNome: 'Cabo Drop Compacto 1FO', qtd: 4000, unidade: 'm', entregou: 'Distribuidora Fibra', recebeu: 'Almoxarifado JS' }
+        ]);
+        let saidas = loadCache('saidas', [
+            { id: 'sai1', data: '2026-01-03', tecnico: 'ANTÔNIO', materialId: 'm1', materialNome: 'Conector Óptico APC (Novo)', qtdSerial: '50', unidade: 'un' },
+            { id: 'sai2', data: '2026-01-03', tecnico: 'ANTÔNIO', materialId: 'm2', materialNome: 'Cabo Drop Compacto 1FO', qtdSerial: '500', unidade: 'm' },
+            { id: 'sai3', data: '2026-01-03', tecnico: 'DIOGO', materialId: 'm1', materialNome: 'Conector Óptico APC (Novo)', qtdSerial: '40', unidade: 'un' },
+            { id: 'sai4', data: '2026-01-03', tecnico: 'DIOGO', materialId: 'm2', materialNome: 'Cabo Drop Compacto 1FO', qtdSerial: '400', unidade: 'm' }
+        ]);
+        // Cesta por técnico: { "ANTÔNIO": { "Conector Óptico APC (Novo)": 42, "Cabo Drop Compacto 1FO": 202, ... } }
+        let cestas = loadCache('cestas', {
+            'ANTÔNIO': { 'Conector Óptico APC (Novo)': 42, 'Cabo Drop Compacto 1FO': 202 },
+            'DIOGO': { 'Conector Óptico APC (Novo)': 38, 'Cabo Drop Compacto 1FO': 270 }
+        });
+
+        let initializedFlags = { tecnicos: false, equipamentos: false, modelos: false, materiais: false, ocorrencias: false, entradas: false, saidas: false, cestas: false };
+
+        function updateSyncIndicator(statusText, isSaving = false) {
+            const el = document.getElementById('syncStatus');
+            if (!el) return;
+            if (isSaving) {
+                el.className = 'inline-flex items-center gap-1.5 text-xs font-medium text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200';
+                el.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span> ${statusText}`;
+            } else {
+                el.className = 'inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200';
+                el.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> ${statusText}`;
+            }
+        }
+
+        // Firestore Persistence Helpers (Public shared path for team collaboration)
+        function getPublicCollection(colName) {
+            return collection(db, 'artifacts', appId, 'public', 'data', colName);
+        }
+
+        function getPublicDoc(colName, docId) {
+            return doc(db, 'artifacts', appId, 'public', 'data', colName, docId);
+        }
+
+        async function persistItem(colName, item) {
+            saveWindowCache();
+            if (!db || !currentUser) return;
+            try {
+                updateSyncIndicator('Salvando...', true);
+                await setDoc(getPublicDoc(colName, item.id), JSON.parse(JSON.stringify(item)), { merge: true });
+                updateSyncIndicator('Tudo Salvo ✓');
+            } catch (err) {
+                console.error('Erro ao salvar na nuvem:', err);
+                updateSyncIndicator('Salvo Localmente ✓');
+            }
+        }
+
+        async function removePersistedItem(colName, docId) {
+            saveWindowCache();
+            if (!db || !currentUser) return;
+            try {
+                updateSyncIndicator('Salvando...', true);
+                await deleteDoc(getPublicDoc(colName, docId));
+                updateSyncIndicator('Tudo Salvo ✓');
+            } catch (err) {
+                console.error('Erro ao remover da nuvem:', err);
+                updateSyncIndicator('Salvo Localmente ✓');
+            }
+        }
+
+        window.exportBackup = function() {
+            const backupData = {
+                exportadoEm: new Date().toISOString(),
+                tecnicos,
+                equipamentos,
+                materiais,
+                entradas,
+                saidas,
+                cestas,
+                ocorrencias
+            };
+            const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `backup_js_ssa_${new Date().toISOString().split('T')[0]}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Arquivo de backup baixado com sucesso!');
+        };
+
+        async function initCloudSync() {
+            const today = new Date().toISOString().split('T')[0];
+            if (document.getElementById('entData')) document.getElementById('entData').value = today;
+            if (document.getElementById('entEqData')) document.getElementById('entEqData').value = today;
+            if (document.getElementById('saiData')) document.getElementById('saiData').value = today;
+            if (document.getElementById('saiEqData')) document.getElementById('saiEqData').value = today;
+
+            renderAllActiveViews();
+
+            if (!firebaseConfig) {
+                updateSyncIndicator('Salvo na Sessão ✓');
+                return;
+            }
+
+            try {
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+
+                // RULE 3: Authenticate FIRST before any Firestore listener
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                    currentUser = cred.user;
+                } else {
+                    const cred = await signInAnonymously(auth);
+                    currentUser = cred.user;
+                }
+
+                updateSyncIndicator('Tudo Salvo ✓');
+                setupRealtimeListeners();
+            } catch (error) {
+                console.error('Falha na inicialização do Firebase:', error);
+                updateSyncIndicator('Salvo na Sessão ✓');
+            }
+        }
+
+        function setupRealtimeListeners() {
+            if (!currentUser) return;
+
+            // 1. Tecnicos Listener
+            onSnapshot(getPublicCollection('tecnicos'), async (snapshot) => {
+                if (snapshot.empty && !initializedFlags.tecnicos) {
+                    initializedFlags.tecnicos = true;
+                    for (const t of tecnicos) await persistItem('tecnicos', t);
+                    return;
+                }
+                initializedFlags.tecnicos = true;
+                tecnicos = snapshot.docs.map(d => d.data());
+                saveWindowCache();
+                populateTechSelects();
+                renderTecnicos();
+                renderCestas();
+                renderDashboard();
+            }, (err) => console.error('Snapshot tecnicos error:', err));
+
+            // 2. Equipamentos Listener
+            onSnapshot(getPublicCollection('equipamentos'), async (snapshot) => {
+                if (snapshot.empty && !initializedFlags.equipamentos) {
+                    initializedFlags.equipamentos = true;
+                    for (const e of equipamentos) await persistItem('equipamentos', e);
+                    return;
+                }
+                initializedFlags.equipamentos = true;
+                equipamentos = snapshot.docs.map(d => d.data());
+                saveWindowCache();
+                populateEquipSelects();
+                renderEquipamentos();
+                renderCestas();
+            }, (err) => console.error('Snapshot equipamentos error:', err));
+
+            // 2b. Modelos de Equipamentos Listener
+            onSnapshot(getPublicCollection('modelos_equip'), async (snapshot) => {
+                if (snapshot.empty && !initializedFlags.modelos) {
+                    initializedFlags.modelos = true;
+                    await persistItem('modelos_equip', { id: 'lista_modelos', lista: modelosEquipamentos });
+                    return;
+                }
+                initializedFlags.modelos = true;
+                snapshot.docs.forEach(d => {
+                    if (d.id === 'lista_modelos' && Array.isArray(d.data().lista)) {
+                        modelosEquipamentos = d.data().lista;
+                    }
+                });
+                saveWindowCache();
+                populateModelosSelects();
+                renderModelosChips();
+            }, (err) => console.error('Snapshot modelos error:', err));
+
+            // 3. Materiais Listener
+            onSnapshot(getPublicCollection('materiais'), async (snapshot) => {
+                if (snapshot.empty && !initializedFlags.materiais) {
+                    initializedFlags.materiais = true;
+                    for (const m of materiais) await persistItem('materiais', m);
+                    return;
+                }
+                initializedFlags.materiais = true;
+                materiais = snapshot.docs.map(d => d.data());
+                saveWindowCache();
+                populateMaterialSelects();
+                renderMateriais();
+                renderTiposMateriais();
+                renderCestas();
+            }, (err) => console.error('Snapshot materiais error:', err));
+
+            // 4. Ocorrencias Listener
+            onSnapshot(getPublicCollection('ocorrencias'), async (snapshot) => {
+                if (snapshot.empty && !initializedFlags.ocorrencias) {
+                    initializedFlags.ocorrencias = true;
+                    for (const o of ocorrencias) await persistItem('ocorrencias', o);
+                    return;
+                }
+                initializedFlags.ocorrencias = true;
+                ocorrencias = snapshot.docs.map(d => d.data()).sort((a, b) => b.data.localeCompare(a.data));
+                saveWindowCache();
+                renderOcorrencias();
+                renderDashboard();
+            }, (err) => console.error('Snapshot ocorrencias error:', err));
+
+            // 5. Entradas Listener
+            onSnapshot(getPublicCollection('entradas'), async (snapshot) => {
+                if (snapshot.empty && !initializedFlags.entradas) {
+                    initializedFlags.entradas = true;
+                    for (const ent of entradas) await persistItem('entradas', ent);
+                    return;
+                }
+                initializedFlags.entradas = true;
+                entradas = snapshot.docs.map(d => d.data()).sort((a, b) => b.data.localeCompare(a.data));
+                saveWindowCache();
+                renderEntradas();
+            }, (err) => console.error('Snapshot entradas error:', err));
+
+            // 6. Saidas Listener
+            onSnapshot(getPublicCollection('saidas'), async (snapshot) => {
+                if (snapshot.empty && !initializedFlags.saidas) {
+                    initializedFlags.saidas = true;
+                    for (const sai of saidas) await persistItem('saidas', sai);
+                    return;
+                }
+                initializedFlags.saidas = true;
+                saidas = snapshot.docs.map(d => d.data()).sort((a, b) => b.data.localeCompare(a.data));
+                saveWindowCache();
+                renderSaidas();
+            }, (err) => console.error('Snapshot saidas error:', err));
+
+            // 7. Cestas Listener
+            onSnapshot(getPublicCollection('cestas'), async (snapshot) => {
+                if (snapshot.empty && !initializedFlags.cestas) {
+                    initializedFlags.cestas = true;
+                    for (const [techName, items] of Object.entries(cestas)) {
+                        await persistItem('cestas', { id: techName, tecnico: techName, itens: items });
+                    }
+                    return;
+                }
+                initializedFlags.cestas = true;
+                const mapCestas = {};
+                snapshot.docs.forEach(d => {
+                    const data = d.data();
+                    mapCestas[data.tecnico || d.id] = data.itens || {};
+                });
+                cestas = mapCestas;
+                saveWindowCache();
+                renderCestas();
+            }, (err) => console.error('Snapshot cestas error:', err));
+        }
+
+        function renderAllActiveViews() {
+            populateTechSelects();
+            populateMaterialSelects();
+            populateModelosSelects();
+            populateEquipSelects();
+            renderModelosChips();
+            renderEntradas();
+            renderSaidas();
+            renderCestas();
+            renderDashboard();
+            renderOcorrencias();
+            renderEquipamentos();
+            renderMateriais();
+            renderTiposMateriais();
+            renderTecnicos();
+        }
+
+        // --- NAVIGATION & UI HELPERS ---
+        window.switchTab = function(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById('tab-' + tabId).classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('tab-active');
+                btn.classList.add('text-slate-500');
+                if (btn.dataset.tab === tabId) {
+                    btn.classList.add('tab-active');
+                    btn.classList.remove('text-slate-500');
+                }
+            });
+
+            if (tabId === 'entradas') { populateMaterialSelects(); populateModelosSelects(); renderEntradas(); }
+            if (tabId === 'saidas') { populateTechSelects(); populateMaterialSelects(); populateEquipSelects(); renderSaidas(); renderCestas(); }
+            if (tabId === 'dashboard') renderDashboard();
+            if (tabId === 'ocorrencias') renderOcorrencias();
+            if (tabId === 'equipamentos') { renderModelosChips(); populateModelosSelects(); renderEquipamentos(); }
+            if (tabId === 'materiais') renderMateriais();
+            if (tabId === 'cadastro_materiais') renderTiposMateriais();
+            if (tabId === 'tecnicos') renderTecnicos();
+        };
+
+        function showToast(msg, isError = false) {
+            const box = document.getElementById('toastBox');
+            const icon = document.getElementById('toastIcon');
+            document.getElementById('toastMessage').textContent = msg;
+            icon.className = isError ? 'fa-solid fa-circle-exclamation text-rose-400 text-base' : 'fa-solid fa-circle-check text-emerald-400 text-base';
+            box.classList.remove('hidden');
+            setTimeout(() => box.classList.add('hidden'), 3200);
+        }
+
+        window.openModal = function(modalId) {
+            if (modalId === 'modalOcorrencia') {
+                document.getElementById('formOcorrencia').reset();
+                document.getElementById('ocId').value = '';
+                document.getElementById('ocData').value = new Date().toISOString().split('T')[0];
+                document.getElementById('modalOcorrenciaTitle').textContent = 'Nova Ocorrência & Baixa de Material';
+                populateTechSelects();
+                onOcorrenciaTechChange();
+            }
+            document.getElementById(modalId).classList.remove('hidden');
+        };
+
+        window.onOcorrenciaTechChange = function(preSelectedEquip = '', preSelectedMats = []) {
+            const techName = document.getElementById('ocTecnico')?.value || '';
+            const eqSelect = document.getElementById('ocOntNova');
+            if (eqSelect) {
+                const techEquips = equipamentos.filter(e => e.local === `Cesta ${techName}`);
+                let opts = '<option value="">Nenhum equipamento usado</option>';
+                techEquips.forEach(eq => {
+                    opts += `<option value="${eq.serial}">${eq.serial} — ${eq.modelo} (${eq.status})</option>`;
+                });
+                if (preSelectedEquip && !techEquips.some(e => e.serial === preSelectedEquip)) {
+                    opts += `<option value="${preSelectedEquip}">${preSelectedEquip} (Registrado na OS)</option>`;
+                }
+                eqSelect.innerHTML = opts;
+                if (preSelectedEquip) eqSelect.value = preSelectedEquip;
+            }
+            renderOcorrenciaMateriaisChecklist(preSelectedMats, techName);
+        };
+
+        window.renderOcorrenciaMateriaisChecklist = function(selectedList = [], techName = '') {
+            const container = document.getElementById('ocMateriaisChecklist');
+            if (!container) return;
+            const currentTech = techName || document.getElementById('ocTecnico')?.value || '';
+            const techBasket = cestas[currentTech] || {};
+
+            // Filter only materials that exist in the technician's basket (or were already saved in edit mode)
+            const availableMats = materiais.filter(m => {
+                const saldoTech = parseInt(techBasket[m.nome]) || 0;
+                const wasSelected = selectedList.some(x => x.id === m.id || x.nome === m.nome);
+                return saldoTech > 0 || wasSelected;
+            });
+
+            if (availableMats.length === 0) {
+                container.innerHTML = `<p class="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg col-span-2 p-3"><i class="fa-solid fa-triangle-exclamation mr-1"></i> O técnico <strong>${currentTech}</strong> não possui materiais na cesta no momento.</p>`;
+                return;
+            }
+
+            container.innerHTML = availableMats.map(m => {
+                const saldoTech = parseInt(techBasket[m.nome]) || 0;
+                const found = selectedList.find(x => x.id === m.id || x.nome === m.nome);
+                const isChecked = !!found && found.qtd > 0;
+                const qtdVal = found ? found.qtd : '';
+                const maxAllowed = found ? (saldoTech + (parseInt(found.qtd) || 0)) : saldoTech;
+
+                return `
+                    <div class="flex items-center justify-between gap-2 bg-white p-2.5 rounded-lg border ${isChecked ? 'border-brand-400 bg-brand-50/30' : 'border-slate-200'}">
+                        <label class="flex items-center gap-2 cursor-pointer flex-1 min-w-0">
+                            <input type="checkbox" class="oc-mat-check rounded text-brand-600 focus:ring-brand-500" data-mat-id="${m.id}" ${isChecked ? 'checked' : ''} onchange="toggleMatQtdInput('${m.id}', this.checked, ${maxAllowed})">
+                            <div class="truncate">
+                                <div class="text-xs font-semibold text-slate-800 truncate" title="${m.nome}">${m.nome}</div>
+                                <div class="text-[10px] text-emerald-700 font-semibold">Na cesta: ${maxAllowed} ${m.unidade}</div>
+                            </div>
+                        </label>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <input type="number" min="0" max="${maxAllowed}" id="ocMatQtd_${m.id}" value="${qtdVal}" placeholder="0" oninput="autoCheckMat('${m.id}', this.value, ${maxAllowed})" class="w-16 border border-slate-300 rounded px-2 py-1 text-xs font-bold text-center">
+                            <span class="text-[10px] font-medium text-slate-500 w-6">${m.unidade}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        };
+
+        window.toggleMatQtdInput = function(matId, checked, maxAllowed) {
+            const input = document.getElementById('ocMatQtd_' + matId);
+            if (!input) return;
+            if (checked && (!input.value || parseInt(input.value) <= 0)) {
+                input.value = Math.min(1, maxAllowed);
+            } else if (!checked) {
+                input.value = '';
+            }
+        };
+
+        window.autoCheckMat = function(matId, val, maxAllowed) {
+            const input = document.getElementById('ocMatQtd_' + matId);
+            let num = parseInt(val) || 0;
+            if (num > maxAllowed) {
+                num = maxAllowed;
+                if (input) input.value = maxAllowed;
+                showToast(`Quantidade limitada ao saldo na cesta do técnico (${maxAllowed}).`, true);
+            }
+            const cb = document.querySelector(`.oc-mat-check[data-mat-id="${matId}"]`);
+            if (cb) cb.checked = num > 0;
+        };
+
+        window.closeModal = function(modalId) {
+            document.getElementById(modalId).classList.add('hidden');
+        };
+
+        function populateTechSelects() {
+            const selects = [document.getElementById('ocTecnico'), document.getElementById('filterTechDash'), document.getElementById('saiTecnico'), document.getElementById('saiEqTecnico')];
+            selects.forEach((sel, idx) => {
+                if (!sel) return;
+                const currentVal = sel.value;
+                sel.innerHTML = idx === 1 ? '<option value="ALL">👷 Todos os Técnicos</option>' : '';
+                tecnicos.forEach(t => {
+                    const opt = document.createElement('option');
+                    opt.value = t.nome;
+                    opt.textContent = t.nome;
+                    sel.appendChild(opt);
+                });
+                if (currentVal) sel.value = currentVal;
+            });
+        }
+
+        function populateMaterialSelects() {
+            const selects = [document.getElementById('entMaterial'), document.getElementById('saiMaterial')];
+            selects.forEach(sel => {
+                if (!sel) return;
+                const currentVal = sel.value;
+                sel.innerHTML = materiais.map(m => `<option value="${m.id}" data-unidade="${m.unidade}">${m.nome} (Saldo: ${m.qtd} ${m.unidade})</option>`).join('');
+                if (currentVal) sel.value = currentVal;
+            });
+            syncUnidadeSelect('entMaterial', 'entUnidade');
+            syncUnidadeSelect('saiMaterial', 'saiUnidade');
+        }
+
+        window.syncUnidadeSelect = function(matSelectId, unitSelectId) {
+            const matSel = document.getElementById(matSelectId);
+            const unitSel = document.getElementById(unitSelectId);
+            if (!matSel || !unitSel) return;
+            const selectedOption = matSel.options[matSel.selectedIndex];
+            const defaultUnit = selectedOption?.getAttribute('data-unidade');
+            if (defaultUnit) {
+                unitSel.value = defaultUnit;
+            }
+        };
+
+        window.renderEntradas = function() {
+            const tbody = document.getElementById('entradasBody');
+            const countEl = document.getElementById('entradasCount');
+            if (countEl) countEl.textContent = `${entradas.length} registros`;
+            if (!tbody) return;
+            tbody.innerHTML = entradas.map(ent => `
+                <tr class="hover:bg-slate-50 transition">
+                    <td class="py-3 px-4 text-xs font-medium text-slate-600">${ent.data.split('-').reverse().join('/')}</td>
+                    <td class="py-3 px-4 font-semibold text-slate-800">${ent.materialNome}</td>
+                    <td class="py-3 px-4 text-center"><span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">+${ent.qtd} ${ent.unidade || 'un'}</span></td>
+                    <td class="py-3 px-4 text-slate-600 text-xs sm:text-sm">${ent.entregou}</td>
+                    <td class="py-3 px-4 text-slate-600 text-xs sm:text-sm">${ent.recebeu}</td>
+                    <td class="py-3 px-4 text-right whitespace-nowrap">
+                        ${ent.materialId !== 'LOTE_EQUIP' ? `<button onclick="editEntrada('${ent.id}')" class="text-brand-600 hover:text-brand-800 p-1 mr-1" title="Editar entrada"><i class="fa-solid fa-pen-to-square"></i></button>` : ''}
+                        <button onclick="deleteEntrada('${ent.id}')" class="text-rose-500 hover:text-rose-700 p-1" title="Excluir entrada"><i class="fa-solid fa-trash"></i></button>
+                    </td>
+                </tr>
+            `).join('') || `<tr><td colspan="6" class="py-6 text-center text-slate-400">Nenhuma entrada registrada ainda.</td></tr>`;
+        };
+        window.editEntrada = function(id) {
+            const ent = entradas.find(x => x.id === id);
+            if (!ent) return;
+            document.getElementById('entEditId').value = ent.id;
+            document.getElementById('entData').value = ent.data;
+            if (materiais.some(m => m.id === ent.materialId)) {
+                document.getElementById('entMaterial').value = ent.materialId;
+            }
+            document.getElementById('entQtd').value = ent.qtd;
+            document.getElementById('entUnidade').value = ent.unidade || 'un';
+            document.getElementById('entEntregou').value = ent.entregou;
+            document.getElementById('entRecebeu').value = ent.recebeu;
+
+            document.getElementById('btnCancelEditEntrada').classList.remove('hidden');
+            document.getElementById('btnSubmitEntrada').innerHTML = '<i class="fa-solid fa-check"></i> Salvar Alteração';
+            document.getElementById('formEntrada').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        };
+
+        window.cancelEditEntrada = function() {
+            document.getElementById('entEditId').value = '';
+            document.getElementById('entQtd').value = '';
+            document.getElementById('entEntregou').value = '';
+            document.getElementById('entRecebeu').value = '';
+            document.getElementById('btnCancelEditEntrada').classList.add('hidden');
+            document.getElementById('btnSubmitEntrada').innerHTML = '<i class="fa-solid fa-plus-circle"></i> Registrar Entrada de Material';
+        };
+
+        window.saveEntrada = async function(e) {
+            e.preventDefault();
+            const editId = document.getElementById('entEditId').value;
+            const matId = document.getElementById('entMaterial').value;
+            const qtd = parseInt(document.getElementById('entQtd').value) || 0;
+            const unidade = document.getElementById('entUnidade').value || 'un';
+            if (qtd <= 0) return;
+
+            let matName = '';
+            const matObj = materiais.find(m => m.id === matId);
+
+            if (editId) {
+                const oldEnt = entradas.find(x => x.id === editId);
+                if (oldEnt) {
+                    const oldMatObj = materiais.find(m => m.id === oldEnt.materialId);
+                    if (oldMatObj) {
+                        oldMatObj.qtd = Math.max(0, oldMatObj.qtd - (parseInt(oldEnt.qtd) || 0));
+                        await persistItem('materiais', oldMatObj);
+                    }
+                }
+            }
+
+            if (matObj) {
+                matName = matObj.nome;
+                matObj.qtd += qtd;
+                matObj.unidade = unidade;
+                await persistItem('materiais', matObj);
+            } else {
+                matName = matId === 'EQUIP_NOVO' ? 'ONT / Equipamento Novo' : 'ONT / Equipamento Reuso';
+            }
+
+            const payload = {
+                id: editId || 'ent' + Date.now(),
+                data: document.getElementById('entData').value,
+                materialId: matId,
+                materialNome: matName,
+                qtd: qtd,
+                unidade: unidade,
+                entregou: document.getElementById('entEntregou').value.trim(),
+                recebeu: document.getElementById('entRecebeu').value.trim()
+            };
+
+            if (editId) {
+                const idx = entradas.findIndex(x => x.id === editId);
+                if (idx !== -1) entradas[idx] = payload;
+                cancelEditEntrada();
+                showToast(`Entrada de ${matName} atualizada e saldo recalculado!`);
+            } else {
+                entradas.unshift(payload);
+                document.getElementById('entQtd').value = '';
+                document.getElementById('entEntregou').value = '';
+                document.getElementById('entRecebeu').value = '';
+                showToast(`Entrada de +${qtd} ${unidade} de ${matName} somada ao Estoque Geral!`);
+            }
+
+            renderEntradas();
+            renderMateriais();
+            renderTiposMateriais();
+            await persistItem('entradas', payload);
+        };
+
+        window.deleteEntrada = async function(id) {
+            const ent = entradas.find(x => x.id === id);
+            if (ent && ent.materialId !== 'LOTE_EQUIP') {
+                const matObj = materiais.find(m => m.id === ent.materialId);
+                if (matObj) {
+                    matObj.qtd = Math.max(0, matObj.qtd - (parseInt(ent.qtd) || 0));
+                    await persistItem('materiais', matObj);
+                }
+            }
+            entradas = entradas.filter(x => x.id !== id);
+            renderEntradas();
+            renderMateriais();
+            renderTiposMateriais();
+            await removePersistedItem('entradas', id);
+            showToast('Entrada removida e saldo ajustado.');
+        };
+
+        // --- EQUIPAMENTOS EM LOTE, MODELOS E SAÍDAS ---
+        window.populateModelosSelects = function() {
+            const selects = [document.getElementById('entEqModelo'), document.getElementById('eqModelo')];
+            selects.forEach(sel => {
+                if (!sel) return;
+                const cur = sel.value;
+                sel.innerHTML = modelosEquipamentos.map(m => `<option value="${m}">${m}</option>`).join('');
+                if (cur && modelosEquipamentos.includes(cur)) sel.value = cur;
+            });
+        };
+
+        window.renderModelosChips = function() {
+            const container = document.getElementById('modelosChips');
+            if (!container) return;
+            container.innerHTML = modelosEquipamentos.map(m => `
+                <span class="inline-flex items-center gap-2 bg-slate-100 text-slate-700 text-xs font-medium px-3 py-1.5 rounded-full border border-slate-200">
+                    ${m}
+                    <button type="button" onclick="removeModeloEquipamento('${m.replace(/'/g, "\\'")}')" class="text-slate-400 hover:text-rose-600"><i class="fa-solid fa-xmark"></i></button>
+                </span>
+            `).join('');
+        };
+
+        window.addModeloEquipamento = async function(e) {
+            e.preventDefault();
+            const inp = document.getElementById('novoModeloNome');
+            const nome = inp.value.trim();
+            if (!nome) return;
+            if (!modelosEquipamentos.includes(nome)) {
+                modelosEquipamentos.push(nome);
+                await persistItem('modelos_equip', { id: 'lista_modelos', lista: modelosEquipamentos });
+            }
+            inp.value = '';
+            renderModelosChips();
+            populateModelosSelects();
+            showToast(`Modelo "${nome}" adicionado!`);
+        };
+
+        window.removeModeloEquipamento = async function(nome) {
+            modelosEquipamentos = modelosEquipamentos.filter(m => m !== nome);
+            renderModelosChips();
+            populateModelosSelects();
+            await persistItem('modelos_equip', { id: 'lista_modelos', lista: modelosEquipamentos });
+            showToast('Modelo removido.');
+        };
+
+        window.autoFillLote24 = function() {
+            const ini = document.getElementById('entEqLoginInicio').value.trim();
+            const fimEl = document.getElementById('entEqLoginFim');
+            if (/^\d{4}$/.test(ini)) {
+                const startNum = parseInt(ini, 10);
+                const endNum = Math.min(9999, startNum + 23);
+                fimEl.value = String(endNum).padStart(4, '0');
+            }
+            updateLotePreview();
+        };
+
+        window.updateLotePreview = function() {
+            const ini = document.getElementById('entEqLoginInicio').value.trim();
+            const fim = document.getElementById('entEqLoginFim').value.trim();
+            const prev = document.getElementById('lotePreviewText');
+            if (!prev) return;
+            if (/^\d{4}$/.test(ini) && /^\d{4}$/.test(fim)) {
+                const a = parseInt(ini, 10);
+                const b = parseInt(fim, 10);
+                if (b >= a) {
+                    const total = b - a + 1;
+                    prev.innerHTML = `<i class="fa-solid fa-check-circle mr-1"></i> Serão adicionados <strong>${total} equipamento(s)</strong> (Login ${ini} até ${fim}) no Estoque Central.`;
+                    return;
+                }
+            }
+            prev.textContent = 'Informe o login inicial e final de 4 dígitos (ex: 8524 a 8547).';
+        };
+
+        window.saveEntradaEquipamentoLote = async function(e) {
+            e.preventDefault();
+            const data = document.getElementById('entEqData').value;
+            const modelo = document.getElementById('entEqModelo').value;
+            const iniStr = document.getElementById('entEqLoginInicio').value.trim();
+            const fimStr = document.getElementById('entEqLoginFim').value.trim();
+            const status = document.getElementById('entEqStatus').value;
+            const entregou = document.getElementById('entEqEntregou').value.trim();
+            const recebeu = document.getElementById('entEqRecebeu').value.trim();
+
+            const ini = parseInt(iniStr, 10);
+            const fim = parseInt(fimStr, 10);
+            if (isNaN(ini) || isNaN(fim) || fim < ini || (fim - ini) > 200) {
+                showToast('Faixa de login inválida (máximo 200 por lote).', true);
+                return;
+            }
+
+            let count = 0;
+            for (let num = ini; num <= fim; num++) {
+                const serial = String(num).padStart(4, '0');
+                const existing = equipamentos.find(eq => eq.serial === serial);
+                const eqObj = {
+                    id: existing ? existing.id : 'eq_' + serial + '_' + Date.now() + '_' + num,
+                    serial: serial,
+                    modelo: modelo,
+                    status: status,
+                    local: 'Estoque Central',
+                    data: data
+                };
+                if (existing) {
+                    Object.assign(existing, eqObj);
+                } else {
+                    equipamentos.unshift(eqObj);
+                }
+                await persistItem('equipamentos', eqObj);
+                count++;
+            }
+
+            const entLog = {
+                id: 'ent_eq_' + Date.now(),
+                data: data,
+                materialId: 'LOTE_EQUIP',
+                materialNome: `Lote ${modelo} (${iniStr} a ${fimStr})`,
+                qtd: count,
+                unidade: 'un',
+                entregou: entregou,
+                recebeu: recebeu
+            };
+            entradas.unshift(entLog);
+            await persistItem('entradas', entLog);
+
+            document.getElementById('entEqLoginInicio').value = '';
+            document.getElementById('entEqLoginFim').value = '';
+            renderEntradas();
+            renderEquipamentos();
+            populateEquipSelects();
+            showToast(`${count} equipamentos (${modelo}) adicionados ao Estoque Central!`);
+        };
+
+        window.populateEquipSelects = function() {
+            const sel = document.getElementById('saiEqSelect');
+            if (!sel) return;
+            const disponiveis = equipamentos.filter(e => (e.status === 'Novo' || e.status === 'Reuso') && !String(e.local || '').startsWith('Cesta '));
+            sel.innerHTML = disponiveis.length
+                ? disponiveis.map(e => `<option value="${e.id}" data-modelo="${e.modelo} (${e.status})">${e.serial}</option>`).join('')
+                : '<option value="">Nenhum login disponível no estoque</option>';
+            syncSaidaEquipModelo();
+        };
+
+        window.syncSaidaEquipModelo = function() {
+            const sel = document.getElementById('saiEqSelect');
+            const view = document.getElementById('saiEqModeloView');
+            if (!sel || !view) return;
+            const opt = sel.options[sel.selectedIndex];
+            view.value = opt?.getAttribute('data-modelo') || '';
+        };
+
+        window.saveSaidaEquipamento = async function(e) {
+            e.preventDefault();
+            const data = document.getElementById('saiEqData').value;
+            const tecnico = document.getElementById('saiEqTecnico').value;
+            const eqId = document.getElementById('saiEqSelect').value;
+            const eq = equipamentos.find(x => x.id === eqId);
+            if (!eq) {
+                showToast('Selecione um login disponível.', true);
+                return;
+            }
+
+            eq.local = `Cesta ${tecnico}`;
+            await persistItem('equipamentos', eq);
+
+            const saiLog = {
+                id: 'sai_eq_' + Date.now(),
+                data: data,
+                tecnico: tecnico,
+                materialId: eq.id,
+                materialNome: `${eq.modelo} (${eq.status})`,
+                qtdSerial: `Login #${eq.serial}`,
+                unidade: 'un'
+            };
+            saidas.unshift(saiLog);
+            await persistItem('saidas', saiLog);
+
+            populateEquipSelects();
+            renderEquipamentos();
+            renderSaidas();
+            renderCestas();
+            showToast(`Login ${eq.serial} enviado para a caixa de ${tecnico}!`);
+        };
+
+        window.saveSaida = async function(e) {
+            e.preventDefault();
+            const data = document.getElementById('saiData').value;
+            const tecnico = document.getElementById('saiTecnico').value;
+            const matId = document.getElementById('saiMaterial').value;
+            const qtdStr = document.getElementById('saiQtdSerial').value.trim();
+            const unidade = document.getElementById('saiUnidade').value || 'un';
+            const mat = materiais.find(m => m.id === matId);
+            if (!mat) return;
+
+            const qtdNum = parseInt(qtdStr.replace(/\D/g, ''), 10) || 0;
+            if (qtdNum <= 0) {
+                showToast('Informe uma quantidade válida.', true);
+                return;
+            }
+            if (qtdNum > mat.qtd) {
+                showToast(`Saldo insuficiente no Almoxarifado (disponível: ${mat.qtd} ${mat.unidade}).`, true);
+                return;
+            }
+
+            mat.qtd -= qtdNum;
+            await persistItem('materiais', mat);
+
+            if (!cestas[tecnico]) cestas[tecnico] = {};
+            cestas[tecnico][mat.nome] = (parseInt(cestas[tecnico][mat.nome]) || 0) + qtdNum;
+            await persistItem('cestas', { id: tecnico, tecnico: tecnico, itens: cestas[tecnico] });
+
+            const saiLog = {
+                id: 'sai_' + Date.now(),
+                data: data,
+                tecnico: tecnico,
+                materialId: mat.id,
+                materialNome: mat.nome,
+                qtdSerial: String(qtdNum),
+                unidade: unidade
+            };
+            saidas.unshift(saiLog);
+            await persistItem('saidas', saiLog);
+
+            document.getElementById('saiQtdSerial').value = '';
+            populateMaterialSelects();
+            renderMateriais();
+            renderSaidas();
+            renderCestas();
+            showToast(`${qtdNum} ${unidade} de ${mat.nome} enviados para a cesta de ${tecnico}!`);
+        };
+
+        window.deleteSaida = async function(id) {
+            saidas = saidas.filter(x => x.id !== id);
+            renderSaidas();
+            await removePersistedItem('saidas', id);
+            showToast('Registro de saída removido.');
+        };
+
+        window.renderSaidas = function() {
+            const tbody = document.getElementById('saidasBody');
+            if (!tbody) return;
+            tbody.innerHTML = saidas.map(s => `
+                <tr class="hover:bg-slate-50 transition">
+                    <td class="py-3 px-4 text-xs font-medium text-slate-600">${s.data.split('-').reverse().join('/')}</td>
+                    <td class="py-3 px-4 font-bold text-slate-800">${s.tecnico}</td>
+                    <td class="py-3 px-4 text-slate-700">${s.materialNome}</td>
+                    <td class="py-3 px-4 text-center"><span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-brand-100 text-brand-800">${s.qtdSerial} ${s.qtdSerial.startsWith('Login') ? '' : (s.unidade || 'un')}</span></td>
+                    <td class="py-3 px-4 text-right">
+                        <button onclick="deleteSaida('${s.id}')" class="text-rose-500 hover:text-rose-700 p-1"><i class="fa-solid fa-trash"></i></button>
+                    </td>
+                </tr>
+            `).join('') || `<tr><td colspan="5" class="py-6 text-center text-slate-400">Nenhuma saída registrada.</td></tr>`;
+        };
+
+        window.renderCestas = function() {
+            const grid = document.getElementById('cestasGrid');
+            if (!grid) return;
+            grid.innerHTML = tecnicos.map(t => {
+                const basket = cestas[t.nome] || {};
+                const techEquips = equipamentos.filter(e => e.local === `Cesta ${t.nome}`);
+                const matEntries = Object.entries(basket).filter(([, qtd]) => qtd > 0);
+
+                return `
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-3">
+                        <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                            <span class="font-bold text-slate-900 text-sm flex items-center gap-2">
+                                <span class="w-7 h-7 rounded-full bg-brand-600 text-white text-xs flex items-center justify-center font-bold">${t.nome.substring(0, 2)}</span>
+                                ${t.nome}
+                            </span>
+                            <span class="text-[11px] font-semibold text-slate-500">${techEquips.length} equip.</span>
+                        </div>
+                        <div class="space-y-1.5">
+                            <p class="text-[11px] font-bold uppercase text-slate-400">Equipamentos na Caixa</p>
+                            <div class="flex flex-wrap gap-1.5">
+                                ${techEquips.length ? techEquips.map(eq => `<span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold">#${eq.serial} <span class="font-normal text-[10px]">(${eq.modelo})</span></span>`).join('') : '<span class="text-xs text-slate-400">Nenhum equipamento</span>'}
+                            </div>
+                        </div>
+                        <div class="space-y-1.5 pt-1">
+                            <p class="text-[11px] font-bold uppercase text-slate-400">Materiais na Cesta</p>
+                            ${matEntries.length ? matEntries.map(([nome, qtd]) => {
+                                const mObj = materiais.find(m => m.nome === nome);
+                                return `<div class="flex justify-between text-xs bg-slate-50 px-2.5 py-1.5 rounded-lg">
+                                    <span class="text-slate-700 truncate pr-2">${nome}</span>
+                                    <span class="font-bold text-brand-700 shrink-0">${qtd} ${mObj ? mObj.unidade : 'un'}</span>
+                                </div>`;
+                            }).join('') : '<p class="text-xs text-slate-400">Cesta vazia</p>'}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        };
+
+        // --- TAB 3: OCORRÊNCIAS & BAIXAS ---
+        window.renderOcorrencias = function() {
+            const tbody = document.getElementById('ocorrenciasBody');
+            if (!tbody) return;
+            const term = (document.getElementById('searchOcorrencia')?.value || '').toLowerCase();
+            const filtered = ocorrencias.filter(o =>
+                (o.cliente || '').toLowerCase().includes(term) ||
+                (o.contrato || '').toLowerCase().includes(term) ||
+                (o.tecnico || '').toLowerCase().includes(term) ||
+                (o.ontNova || '').toLowerCase().includes(term)
+            );
+
+            tbody.innerHTML = filtered.map(o => {
+                const matsResumo = Array.isArray(o.materiaisUsados) && o.materiaisUsados.length
+                    ? o.materiaisUsados.map(m => `${m.qtd} ${m.unidade || ''} ${m.nome}`).join(', ')
+                    : `${o.conectNovo ? o.conectNovo + ' conect. ' : ''}${o.drop ? o.drop + 'm drop' : ''}` || '-';
+
+                return `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="py-3 px-4 text-xs font-medium text-slate-600 whitespace-nowrap">${(o.data || '').split('-').reverse().join('/')}</td>
+                        <td class="py-3 px-4">
+                            <div class="font-bold text-slate-800 text-xs sm:text-sm">${o.cliente}</div>
+                            <div class="text-[11px] text-slate-500">ID: ${o.contrato || '-'} • ${o.bairro || '-'}</div>
+                        </td>
+                        <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700">${o.tipo}</span></td>
+                        <td class="py-3 px-4 font-semibold text-slate-800 text-xs sm:text-sm">${o.tecnico}</td>
+                        <td class="py-3 px-4 text-xs space-y-0.5">
+                            ${o.ontNova ? `<div class="text-emerald-700 font-bold">Inst: #${o.ontNova}</div>` : ''}
+                            ${o.ontTroca ? `<div class="text-rose-700 font-bold">Defeito: #${o.ontTroca} ${o.motivoDefeito ? `(${o.motivoDefeito})` : ''}</div>` : ''}
+                            ${o.ontRemocao ? `<div class="text-amber-700 font-bold">Retirada: #${o.ontRemocao}</div>` : ''}
+                            ${!o.ontNova && !o.ontTroca && !o.ontRemocao ? '<span class="text-slate-400">-</span>' : ''}
+                        </td>
+                        <td class="py-3 px-4 text-xs text-slate-600 max-w-xs truncate" title="${matsResumo}">${matsResumo}</td>
+                        <td class="py-3 px-4 text-right whitespace-nowrap">
+                            <button onclick="editOcorrencia('${o.id}')" class="text-brand-600 hover:text-brand-800 p-1"><i class="fa-solid fa-pen-to-square"></i></button>
+                            <button onclick="deleteOcorrencia('${o.id}')" class="text-rose-500 hover:text-rose-700 p-1"><i class="fa-solid fa-trash"></i></button>
+                        </td>
+                    </tr>
+                `;
+            }).join('') || `<tr><td colspan="7" class="py-8 text-center text-slate-400">Nenhuma ocorrência encontrada.</td></tr>`;
+        };
+
+        window.editOcorrencia = function(id) {
+            const o = ocorrencias.find(x => x.id === id);
+            if (!o) return;
+            document.getElementById('ocId').value = o.id;
+            document.getElementById('ocData').value = o.data;
+            document.getElementById('ocContrato').value = o.contrato || '';
+            document.getElementById('ocTipo').value = o.tipo || 'INSTALAÇÃO';
+            document.getElementById('ocCliente').value = o.cliente || '';
+            document.getElementById('ocBairro').value = o.bairro || '';
+            populateTechSelects();
+            document.getElementById('ocTecnico').value = o.tecnico;
+            document.getElementById('ocRede').value = o.rede || 'JS SSA';
+            document.getElementById('ocOntTroca').value = o.ontTroca || '';
+            document.getElementById('ocOntRemocao').value = o.ontRemocao || '';
+            document.getElementById('ocMotivoDefeito').value = o.motivoDefeito || '';
+            document.getElementById('ocObs').value = o.obs || '';
+            document.getElementById('modalOcorrenciaTitle').textContent = 'Editar Ocorrência & Baixa';
+
+            onOcorrenciaTechChange(o.ontNova || '', o.materiaisUsados || []);
+            document.getElementById('modalOcorrencia').classList.remove('hidden');
+        };
+
+        window.saveOcorrencia = async function(e) {
+            e.preventDefault();
+            const id = document.getElementById('ocId').value;
+            const tecnico = document.getElementById('ocTecnico').value;
+            const ontNova = document.getElementById('ocOntNova').value.trim();
+            const ontTroca = document.getElementById('ocOntTroca').value.trim();
+            const ontRemocao = document.getElementById('ocOntRemocao').value.trim();
+            const motivoDefeito = document.getElementById('ocMotivoDefeito').value.trim();
+            const contrato = document.getElementById('ocContrato').value.trim();
+            const cliente = document.getElementById('ocCliente').value.trim().toUpperCase();
+
+            const materiaisUsados = [];
+            let conectNovoTotal = 0;
+            let dropTotal = 0;
+
+            document.querySelectorAll('.oc-mat-check:checked').forEach(cb => {
+                const matId = cb.getAttribute('data-mat-id');
+                const qtd = parseInt(document.getElementById('ocMatQtd_' + matId)?.value) || 0;
+                const matObj = materiais.find(m => m.id === matId);
+                if (matObj && qtd > 0) {
+                    materiaisUsados.push({ id: matObj.id, nome: matObj.nome, qtd: qtd, unidade: matObj.unidade });
+                    if (matObj.nome.toLowerCase().includes('conector')) conectNovoTotal += qtd;
+                    if (matObj.nome.toLowerCase().includes('drop')) dropTotal += qtd;
+                }
+            });
+
+            if (!id) {
+                // Deduct materials from technician basket
+                if (!cestas[tecnico]) cestas[tecnico] = {};
+                for (const item of materiaisUsados) {
+                    const atualCesta = parseInt(cestas[tecnico][item.nome]) || 0;
+                    cestas[tecnico][item.nome] = Math.max(0, atualCesta - item.qtd);
+                }
+                await persistItem('cestas', { id: tecnico, tecnico: tecnico, itens: cestas[tecnico] });
+
+                // Update installed equipment status
+                if (ontNova) {
+                    const eqInst = equipamentos.find(eq => eq.serial === ontNova);
+                    if (eqInst) {
+                        eqInst.status = 'Instalado';
+                        eqInst.local = `Cliente #${contrato || 'S/N'} (${cliente})`;
+                        await persistItem('equipamentos', eqInst);
+                    }
+                }
+
+                // Register defective swapped equipment
+                if (ontTroca) {
+                    const eqDef = equipamentos.find(eq => eq.serial === ontTroca);
+                    if (eqDef) {
+                        eqDef.status = 'Defeito';
+                        eqDef.local = `Defeito (${tecnico}): ${motivoDefeito || 'Troca em campo'}`;
+                        await persistItem('equipamentos', eqDef);
+                    } else {
+                        const newDef = {
+                            id: 'eq_' + ontTroca + '_' + Date.now(),
+                            serial: ontTroca,
+                            modelo: 'Retirado Troca',
+                            status: 'Defeito',
+                            local: `Defeito (${tecnico}): ${motivoDefeito || 'Troca em campo'}`,
+                            data: document.getElementById('ocData').value
+                        };
+                        equipamentos.unshift(newDef);
+                        await persistItem('equipamentos', newDef);
+                    }
+                }
+
+                // Register removed equipment for reuse
+                if (ontRemocao) {
+                    const eqRem = equipamentos.find(eq => eq.serial === ontRemocao);
+                    if (eqRem) {
+                        eqRem.status = 'Reuso';
+                        eqRem.local = `Retirado por ${tecnico}`;
+                        await persistItem('equipamentos', eqRem);
+                    } else {
+                        const newRem = {
+                            id: 'eq_' + ontRemocao + '_' + Date.now(),
+                            serial: ontRemocao,
+                            modelo: 'ONT Retirada',
+                            status: 'Reuso',
+                            local: `Retirado por ${tecnico}`,
+                            data: document.getElementById('ocData').value
+                        };
+                        equipamentos.unshift(newRem);
+                        await persistItem('equipamentos', newRem);
+                    }
+                }
+            }
+
+            const payload = {
+                id: id || 'oc_' + Date.now(),
+                data: document.getElementById('ocData').value,
+                contrato: contrato,
+                cliente: cliente,
+                bairro: document.getElementById('ocBairro').value.trim().toUpperCase(),
+                rede: document.getElementById('ocRede').value.trim(),
+                tipo: document.getElementById('ocTipo').value,
+                tecnico: tecnico,
+                ontNova: ontNova,
+                ontTroca: ontTroca,
+                ontRemocao: ontRemocao,
+                motivoDefeito: motivoDefeito,
+                conectNovo: conectNovoTotal,
+                drop: dropTotal,
+                materiaisUsados: materiaisUsados,
+                obs: document.getElementById('ocObs').value.trim()
+            };
+
+            closeModal('modalOcorrencia');
+
+            if (id) {
+                const idx = ocorrencias.findIndex(x => x.id === id);
+                if (idx !== -1) ocorrencias[idx] = payload;
+                showToast('Ocorrência atualizada!');
+            } else {
+                ocorrencias.unshift(payload);
+                showToast('Baixa registrada e descontada da cesta do técnico!');
+            }
+
+            renderOcorrencias();
+            renderCestas();
+            renderEquipamentos();
+            renderMateriais();
+            renderDashboard();
+            populateEquipSelects();
+            await persistItem('ocorrencias', payload);
+        };
+
+        window.deleteOcorrencia = async function(id) {
+            ocorrencias = ocorrencias.filter(x => x.id !== id);
+            renderOcorrencias();
+            renderDashboard();
+            await removePersistedItem('ocorrencias', id);
+            showToast('Ocorrência excluída.');
+        };
+
+        // --- TAB: DASHBOARD / RELATÓRIO MENSAL E GERAL ---
+        window.renderDashboard = function() {
+            const periodo = document.getElementById('filterPeriodoDash')?.value || 'ALL';
+            const techFilter = document.getElementById('filterTechDash')?.value || 'ALL';
+
+            const filtered = ocorrencias.filter(o => {
+                const matchPeriodo = periodo === 'ALL' || (o.data || '').startsWith(periodo);
+                const matchTech = techFilter === 'ALL' || o.tecnico === techFilter;
+                return matchPeriodo && matchTech;
+            });
+
+            let totalOntNova = 0, totalOntTroca = 0, totalOntRem = 0, totalConect = 0, totalDrop = 0;
+            const byTech = {};
+            tecnicos.forEach(t => {
+                byTech[t.nome] = { ordens: 0, ontNova: 0, ontTroca: 0, ontRem: 0, conect: 0, drop: 0 };
+            });
+
+            filtered.forEach(o => {
+                if (!byTech[o.tecnico]) byTech[o.tecnico] = { ordens: 0, ontNova: 0, ontTroca: 0, ontRem: 0, conect: 0, drop: 0 };
+                byTech[o.tecnico].ordens++;
+                if (o.ontNova) { totalOntNova++; byTech[o.tecnico].ontNova++; }
+                if (o.ontTroca) { totalOntTroca++; byTech[o.tecnico].ontTroca++; }
+                if (o.ontRemocao) { totalOntRem++; byTech[o.tecnico].ontRem++; }
+                const c = parseInt(o.conectNovo) || 0;
+                const d = parseInt(o.drop) || 0;
+                totalConect += c; byTech[o.tecnico].conect += c;
+                totalDrop += d; byTech[o.tecnico].drop += d;
+            });
+
+            const kpiEl = document.getElementById('dashboardKpis');
+            if (kpiEl) {
+                kpiEl.innerHTML = `
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                        <p class="text-xs font-semibold text-slate-500">Total de Ordens</p>
+                        <p class="text-2xl font-bold text-slate-900 mt-1">${filtered.length}</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                        <p class="text-xs font-semibold text-slate-500">ONTs Instaladas</p>
+                        <p class="text-2xl font-bold text-emerald-600 mt-1">${totalOntNova}</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                        <p class="text-xs font-semibold text-slate-500">Conectores Usados</p>
+                        <p class="text-2xl font-bold text-brand-600 mt-1">${totalConect} un</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                        <p class="text-xs font-semibold text-slate-500">Cabo Drop Utilizado</p>
+                        <p class="text-2xl font-bold text-amber-600 mt-1">${totalDrop} m</p>
+                    </div>
+                `;
+            }
+
+            const tbody = document.getElementById('techReportBody');
+            if (tbody) {
+                const rows = Object.entries(byTech).filter(([nome]) => techFilter === 'ALL' || nome === techFilter);
+                tbody.innerHTML = rows.map(([nome, st]) => `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="py-3 px-4 font-bold text-slate-800">${nome}</td>
+                        <td class="py-3 px-4 text-center font-semibold">${st.ordens}</td>
+                        <td class="py-3 px-4 text-center text-emerald-700 font-bold">${st.ontNova}</td>
+                        <td class="py-3 px-4 text-center text-rose-700 font-bold">${st.ontTroca}</td>
+                        <td class="py-3 px-4 text-center text-amber-700 font-bold">${st.ontRem}</td>
+                        <td class="py-3 px-4 text-center font-semibold">${st.conect}</td>
+                        <td class="py-3 px-4 text-center font-semibold">${st.drop} m</td>
+                    </tr>
+                `).join('');
+            }
+        };
+
+        // --- TAB: EQUIPAMENTOS ---
+        window.renderEquipamentos = function() {
+            const tbody = document.getElementById('equipamentosBody');
+            if (!tbody) return;
+            const filter = document.getElementById('filterEquipStatus')?.value || 'ALL';
+            const list = equipamentos.filter(e => filter === 'ALL' || e.status === filter);
+
+            const badgeMap = {
+                'Novo': 'bg-emerald-100 text-emerald-800',
+                'Reuso': 'bg-amber-100 text-amber-800',
+                'Instalado': 'bg-blue-100 text-blue-800',
+                'Defeito': 'bg-rose-100 text-rose-800'
+            };
+
+            tbody.innerHTML = list.map(eq => `
+                <tr class="hover:bg-slate-50 transition">
+                    <td class="py-3 px-4 font-bold text-slate-900 tracking-wider">#${eq.serial}</td>
+                    <td class="py-3 px-4 text-slate-700 font-medium">${eq.modelo}</td>
+                    <td class="py-3 px-4"><span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${badgeMap[eq.status] || 'bg-slate-100 text-slate-700'}">${eq.status}</span></td>
+                    <td class="py-3 px-4 text-xs text-slate-600">${eq.local || '-'}</td>
+                    <td class="py-3 px-4 text-xs text-slate-500">${(eq.data || '').split('-').reverse().join('/')}</td>
+                    <td class="py-3 px-4 text-right whitespace-nowrap">
+                        <button onclick="openEquipModal('${eq.id}')" class="text-brand-600 hover:text-brand-800 p-1"><i class="fa-solid fa-pen-to-square"></i></button>
+                        <button onclick="deleteEquipamento('${eq.id}')" class="text-rose-500 hover:text-rose-700 p-1"><i class="fa-solid fa-trash"></i></button>
+                    </td>
+                </tr>
+            `).join('') || `<tr><td colspan="6" class="py-6 text-center text-slate-400">Nenhum equipamento encontrado.</td></tr>`;
+        };
+
+        window.openEquipModal = function(id = null) {
+            document.getElementById('formEquip').reset();
+            document.getElementById('eqId').value = '';
+            populateModelosSelects();
+            document.getElementById('modalEquipTitle').textContent = id ? 'Editar Equipamento' : 'Cadastrar Equipamento Avulso';
+            if (id) {
+                const eq = equipamentos.find(x => x.id === id);
+                if (eq) {
+                    document.getElementById('eqId').value = eq.id;
+                    document.getElementById('eqSerial').value = eq.serial;
+                    document.getElementById('eqModelo').value = eq.modelo;
+                    document.getElementById('eqStatus').value = eq.status;
+                    document.getElementById('eqLocal').value = eq.local || '';
+                }
+            }
+            document.getElementById('modalEquip').classList.remove('hidden');
+        };
+
+        window.saveEquipamento = async function(e) {
+            e.preventDefault();
+            const id = document.getElementById('eqId').value;
+            const payload = {
+                id: id || 'eq_' + Date.now(),
+                serial: document.getElementById('eqSerial').value.trim(),
+                modelo: document.getElementById('eqModelo').value,
+                status: document.getElementById('eqStatus').value,
+                local: document.getElementById('eqLocal').value.trim() || 'Estoque Central',
+                data: new Date().toISOString().split('T')[0]
+            };
+            closeModal('modalEquip');
+            if (id) {
+                const idx = equipamentos.findIndex(x => x.id === id);
+                if (idx !== -1) equipamentos[idx] = payload;
+            } else {
+                equipamentos.unshift(payload);
+            }
+            renderEquipamentos();
+            populateEquipSelects();
+            renderCestas();
+            await persistItem('equipamentos', payload);
+            showToast('Equipamento salvo!');
+        };
+
+        window.deleteEquipamento = async function(id) {
+            equipamentos = equipamentos.filter(x => x.id !== id);
+            renderEquipamentos();
+            populateEquipSelects();
+            renderCestas();
+            await removePersistedItem('equipamentos', id);
+            showToast('Equipamento removido.');
+        };
+
+        // --- TAB: ESTOQUE GERAL DE MATERIAIS ---
+        window.renderMateriais = function() {
+            const grid = document.getElementById('materiaisGrid');
+            if (!grid) return;
+            const mesAtual = new Date().toISOString().slice(0, 7);
+
+            grid.innerHTML = materiais.map(m => {
+                let emCestas = 0;
+                Object.values(cestas).forEach(b => {
+                    emCestas += parseInt(b[m.nome]) || 0;
+                });
+
+                let gastoMes = 0;
+                ocorrencias.forEach(o => {
+                    if ((o.data || '').startsWith(mesAtual) && Array.isArray(o.materiaisUsados)) {
+                        const found = o.materiaisUsados.find(x => x.id === m.id || x.nome === m.nome);
+                        if (found) gastoMes += parseInt(found.qtd) || 0;
+                    }
+                });
+
+                const totalGeral = (parseInt(m.qtd) || 0) + emCestas;
+                const lowStock = m.qtd <= m.minimo;
+
+                return `
+                    <div class="bg-white p-5 rounded-xl border ${lowStock ? 'border-rose-300' : 'border-slate-200'} shadow-sm space-y-3">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <h3 class="font-bold text-slate-900 text-sm">${m.nome}</h3>
+                                <span class="text-[11px] ${lowStock ? 'text-rose-600 font-semibold' : 'text-slate-400'}">
+                                    ${lowStock ? '⚠️ Estoque abaixo do mínimo' : 'Mínimo: ' + m.minimo + ' ' + m.unidade}
+                                </span>
+                            </div>
+                            <div class="flex gap-1">
+                                <button onclick="openMaterialModal('${m.id}')" class="text-brand-600 hover:text-brand-800 p-1"><i class="fa-solid fa-pen-to-square"></i></button>
+                                <button onclick="deleteMaterial('${m.id}')" class="text-rose-500 hover:text-rose-700 p-1"><i class="fa-solid fa-trash"></i></button>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 text-xs">
+                            <div class="bg-slate-50 p-2 rounded-lg">
+                                <span class="text-slate-500 block">Almoxarifado</span>
+                                <span class="font-bold text-slate-900 text-sm">${m.qtd} ${m.unidade}</span>
+                            </div>
+                            <div class="bg-brand-50 p-2 rounded-lg">
+                                <span class="text-brand-700 block">Com Técnicos</span>
+                                <span class="font-bold text-brand-800 text-sm">${emCestas} ${m.unidade}</span>
+                            </div>
+                            <div class="bg-emerald-50 p-2 rounded-lg">
+                                <span class="text-emerald-700 block">Total Geral</span>
+                                <span class="font-bold text-emerald-800 text-sm">${totalGeral} ${m.unidade}</span>
+                            </div>
+                            <div class="bg-amber-50 p-2 rounded-lg">
+                                <span class="text-amber-700 block">Gasto no Mês</span>
+                                <span class="font-bold text-amber-800 text-sm">${gastoMes} ${m.unidade}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        };
+
+        window.openMaterialModal = function(id = null) {
+            document.getElementById('formMaterial').reset();
+            document.getElementById('matId').value = '';
+            document.getElementById('modalMatTitle').textContent = id ? 'Editar Material' : 'Adicionar Novo Material';
+            if (id) {
+                const m = materiais.find(x => x.id === id);
+                if (m) {
+                    document.getElementById('matId').value = m.id;
+                    document.getElementById('matNome').value = m.nome;
+                    document.getElementById('matQtd').value = m.qtd;
+                    document.getElementById('matUnidade').value = m.unidade;
+                    document.getElementById('matMinimo').value = m.minimo;
+                }
+            }
+            document.getElementById('modalMaterial').classList.remove('hidden');
+        };
+
+        window.saveMaterial = async function(e) {
+            e.preventDefault();
+            const id = document.getElementById('matId').value;
+            const payload = {
+                id: id || 'm' + Date.now(),
+                nome: document.getElementById('matNome').value.trim(),
+                qtd: parseInt(document.getElementById('matQtd').value) || 0,
+                unidade: document.getElementById('matUnidade').value,
+                minimo: parseInt(document.getElementById('matMinimo').value) || 0
+            };
+            closeModal('modalMaterial');
+            if (id) {
+                const idx = materiais.findIndex(x => x.id === id);
+                if (idx !== -1) materiais[idx] = payload;
+            } else {
+                materiais.push(payload);
+            }
+            renderMateriais();
+            renderTiposMateriais();
+            populateMaterialSelects();
+            await persistItem('materiais', payload);
+            showToast('Material salvo com sucesso!');
+        };
+
+        window.deleteMaterial = async function(id) {
+            materiais = materiais.filter(x => x.id !== id);
+            renderMateriais();
+            renderTiposMateriais();
+            populateMaterialSelects();
+            await removePersistedItem('materiais', id);
+            showToast('Material removido.');
+        };
+
+        window.renderTiposMateriais = function() {
+            const tbody = document.getElementById('tiposMateriaisBody');
+            const countEl = document.getElementById('tiposMatCount');
+            if (countEl) countEl.textContent = `${materiais.length} itens`;
+            if (!tbody) return;
+
+            tbody.innerHTML = materiais.map(m => `
+                <tr class="hover:bg-slate-50 transition">
+                    <td class="py-3 px-4 font-semibold text-slate-800">${m.nome}</td>
+                    <td class="py-3 px-4 text-center"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-xs font-bold">${m.unidade}</span></td>
+                    <td class="py-3 px-4 text-center font-bold text-slate-900">${m.qtd} ${m.unidade}</td>
+                    <td class="py-3 px-4 text-center text-xs text-slate-500">${m.minimo} ${m.unidade}</td>
+                    <td class="py-3 px-4 text-right whitespace-nowrap">
+                        <button onclick="openMaterialModal('${m.id}')" class="text-brand-600 hover:text-brand-800 p-1"><i class="fa-solid fa-pen-to-square"></i></button>
+                        <button onclick="deleteMaterial('${m.id}')" class="text-rose-500 hover:text-rose-700 p-1"><i class="fa-solid fa-trash"></i></button>
+                    </td>
+                </tr>
+            `).join('') || `<tr><td colspan="5" class="py-6 text-center text-slate-400">Nenhum material cadastrado.</td></tr>`;
+        };
+
+        window.saveTipoMaterialInline = async function(e) {
+            e.preventDefault();
+            const nome = document.getElementById('tipoMatNome').value.trim();
+            if (!nome) return;
+
+            const existe = materiais.some(m => m.nome.toLowerCase() === nome.toLowerCase());
+            if (existe) {
+                showToast('Já existe um material cadastrado com esse nome.', true);
+                return;
+            }
+
+            const payload = {
+                id: 'm' + Date.now(),
+                nome: nome,
+                unidade: document.getElementById('tipoMatUnidade').value || 'un',
+                qtd: parseInt(document.getElementById('tipoMatQtd').value) || 0,
+                minimo: parseInt(document.getElementById('tipoMatMinimo').value) || 0
+            };
+
+            materiais.push(payload);
+            document.getElementById('tipoMatNome').value = '';
+            document.getElementById('tipoMatQtd').value = '0';
+
+            renderTiposMateriais();
+            renderMateriais();
+            populateMaterialSelects();
+            await persistItem('materiais', payload);
+            showToast(`Novo tipo de material "${payload.nome}" adicionado!`);
+        };
+
+        // --- TAB 5: TÉCNICOS & FUNCIONÁRIOS ---
+        window.renderTecnicos = function() {
+            document.getElementById('tecnicosGrid').innerHTML = tecnicos.map(t => `
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-start justify-between">
+                    <div class="flex items-start gap-3">
+                        <div class="w-11 h-11 rounded-full bg-brand-600 text-white font-bold flex items-center justify-center text-sm shrink-0">
+                            ${t.nome.substring(0, 2)}
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-slate-900 text-base">${t.nome}</h3>
+                            <p class="text-xs text-slate-500">${t.cargo}</p>
+                            <p class="text-xs text-slate-400 mt-1"><i class="fa-solid fa-phone mr-1"></i>${t.telefone || 'Sem telefone'}</p>
+                            <span class="inline-block mt-2 px-2 py-0.5 text-[11px] font-semibold rounded-full ${t.ativo === 'Ativo' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${t.ativo}</span>
+                        </div>
+                    </div>
+                    <div class="flex flex-col gap-1">
+                        <button onclick="openTechModal('${t.id}')" class="text-brand-600 hover:text-brand-800 p-1.5 text-sm" title="Editar"><i class="fa-solid fa-pen-to-square"></i></button>
+                        <button onclick="deleteTech('${t.id}')" class="text-rose-500 hover:text-rose-700 p-1.5 text-sm" title="Remover"><i class="fa-solid fa-trash"></i></button>
+                    </div>
+                </div>
+            `).join('');
+        };
+
+        window.openTechModal = function(id = null) {
+            document.getElementById('formTech').reset();
+            document.getElementById('techId').value = '';
+            document.getElementById('modalTechTitle').textContent = id ? 'Editar Funcionário' : 'Cadastrar Novo Funcionário';
+            if (id) {
+                const t = tecnicos.find(x => x.id === id);
+                if (t) {
+                    document.getElementById('techId').value = t.id;
+                    document.getElementById('techNome').value = t.nome;
+                    document.getElementById('techCargo').value = t.cargo;
+                    document.getElementById('techTelefone').value = t.telefone;
+                    document.getElementById('techAtivo').value = t.ativo;
+                }
+            }
+            document.getElementById('modalTech').classList.remove('hidden');
+        };
+
+        window.saveTech = async function(e) {
+            e.preventDefault();
+            const id = document.getElementById('techId').value;
+            const payload = {
+                id: id || 't' + Date.now(),
+                nome: document.getElementById('techNome').value.trim().toUpperCase(),
+                cargo: document.getElementById('techCargo').value,
+                telefone: document.getElementById('techTelefone').value,
+                ativo: document.getElementById('techAtivo').value
+            };
+
+            closeModal('modalTech');
+
+            if (id) {
+                const idx = tecnicos.findIndex(x => x.id === id);
+                if (idx !== -1) tecnicos[idx] = payload;
+                showToast('Dados do funcionário salvos!');
+            } else {
+                tecnicos.push(payload);
+                showToast('Novo funcionário salvo!');
+            }
+            renderTecnicos();
+            populateTechSelects();
+            await persistItem('tecnicos', payload);
+        };
+
+        window.deleteTech = async function(id) {
+            tecnicos = tecnicos.filter(x => x.id !== id);
+            renderTecnicos();
+            populateTechSelects();
+            await removePersistedItem('tecnicos', id);
+            showToast('Funcionário removido.');
+        };
+
+        // Start App & Sync
+        window.addEventListener('DOMContentLoaded', () => {
+            initCloudSync();
+        });
+    </script>
+</body>
+</html>
