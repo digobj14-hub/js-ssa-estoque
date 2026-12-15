@@ -54,17 +54,27 @@
                 </div>
 
                 <!-- Quick Action Button -->
-                <div class="flex items-center gap-3">
+                <div class="flex items-center gap-2 sm:gap-3">
                     <span id="syncStatus" class="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
                         <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Conectando...
                     </span>
+                    <button onclick="openResumoModal()" title="Ver resumo de materiais e equipamentos disponíveis, usados no mês e no geral" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg border border-emerald-300 transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-chart-column"></i>
+                        <span class="hidden sm:inline">Resumo Disponível & Uso</span>
+                        <span class="sm:hidden">Resumo</span>
+                    </button>
                     <button onclick="openCloudConfigModal()" title="Conectar banco de dados na nuvem para compartilhar entre PCs e celulares" class="bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg border border-amber-300 transition flex items-center gap-1.5">
                         <i class="fa-solid fa-cloud"></i>
-                        <span class="hidden md:inline">Conectar Nuvem</span>
+                        <span class="hidden lg:inline">Conectar Nuvem</span>
+                    </button>
+                    <input type="file" id="importBackupInput" accept=".json" onchange="importBackupFile(event)" class="hidden">
+                    <button onclick="document.getElementById('importBackupInput').click()" title="Importar arquivo de backup (.json)" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-medium px-3 py-2 rounded-lg border border-slate-300 transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-upload"></i>
+                        <span class="hidden lg:inline">Restaurar</span>
                     </button>
                     <button onclick="exportBackup()" title="Baixar cópia de segurança dos dados" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-medium px-3 py-2 rounded-lg border border-slate-300 transition flex items-center gap-1.5">
                         <i class="fa-solid fa-download"></i>
-                        <span class="hidden md:inline">Backup</span>
+                        <span class="hidden lg:inline">Backup</span>
                     </button>
                     <button onclick="openModal('modalOcorrencia')" class="bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-4 py-2 rounded-lg shadow-sm transition flex items-center gap-2">
                         <i class="fa-solid fa-plus"></i>
@@ -214,6 +224,17 @@
                         </select>
                     </div>
                     <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Situação Inicial *</label>
+                        <select id="entEqSituacao" onchange="toggleEntEqClienteField()" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-sm font-semibold">
+                            <option value="DISPONIVEL">📦 Disponível (Estoque)</option>
+                            <option value="PROVISIONADO">🔵 Provisionado (Em Cliente)</option>
+                        </select>
+                    </div>
+                    <div id="entEqClienteBox" class="hidden">
+                        <label class="block text-xs font-semibold text-blue-700 mb-1">Cliente / Obs. Provisionado</label>
+                        <input type="text" id="entEqClienteInfo" placeholder="Ex: Clientes Antigos / Contrato" class="w-full bg-blue-50 border border-blue-300 rounded-lg p-2 text-sm">
+                    </div>
+                    <div>
                         <label class="block text-xs font-semibold text-slate-600 mb-1">Quem Entregou *</label>
                         <input type="text" id="entEqEntregou" required placeholder="Fornecedor" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-sm">
                     </div>
@@ -222,12 +243,18 @@
                         <input type="text" id="entEqRecebeu" required placeholder="Responsável" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-sm">
                     </div>
                     <div class="sm:col-span-2 lg:col-span-8 flex flex-col sm:flex-row justify-between items-center gap-2 pt-2">
+                        <input type="hidden" id="entEqEditId">
                         <span id="lotePreviewText" class="text-xs font-semibold text-brand-700 bg-brand-50 px-3 py-1.5 rounded-lg border border-brand-200">
-                            Dica: Para 1 unidade, repita o mesmo login no início e no fim. Ao digitar o início, sugerimos +23 (lote de 24).
+                            Dica: Marque "Provisionado" para lotes que já estão instalados nos clientes e não devem ir para a caixa dos técnicos.
                         </span>
-                        <button type="submit" class="w-full sm:w-auto bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-5 py-2 rounded-lg shadow-sm transition flex items-center justify-center gap-2">
-                            <i class="fa-solid fa-layer-group"></i> Dar Entrada no Lote de Equipamentos
-                        </button>
+                        <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+                            <button type="button" id="btnCancelEditEntradaEquip" onclick="cancelEditEntradaEquip()" class="hidden bg-slate-200 hover:bg-slate-300 text-slate-700 text-sm font-medium px-4 py-2 rounded-lg transition">
+                                Cancelar Edição
+                            </button>
+                            <button type="submit" id="btnSubmitEntradaEquip" class="w-full sm:w-auto bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-5 py-2 rounded-lg shadow-sm transition flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-layer-group"></i> Dar Entrada no Lote de Equipamentos
+                            </button>
+                        </div>
                     </div>
                 </form>
             </div>
@@ -458,6 +485,9 @@
         <!-- ABA: EQUIPAMENTOS (NOVO / REUSO / INSTALADO)              -->
         <!-- ========================================================= -->
         <section id="tab-equipamentos" class="tab-content hidden fade-in space-y-4">
+            <!-- Resumo Rápido de Status dos Equipamentos -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3" id="equipStatusCards"></div>
+
             <!-- Cadastro Rápido de Modelos de Equipamento -->
             <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-3">
@@ -480,14 +510,17 @@
             <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
                     <h2 class="text-base font-semibold text-slate-800">Controle de Equipamentos (Login 4 Dígitos)</h2>
-                    <p class="text-xs text-slate-500">Rastreamento individual de ONTs/Roteadores Novos, Reuso, na Caixa do Técnico, Instalados e Defeito</p>
+                    <p class="text-xs text-slate-500">Filtre entre Estoque Central, Na Mão dos Técnicos, Instalados ou Defeito</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
-                    <select id="filterEquipStatus" onchange="renderEquipamentos()" class="bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 text-sm">
+                    <input type="text" id="searchEquipSerial" onkeyup="renderEquipamentos()" placeholder="Buscar login ou técnico..." class="bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 text-sm w-44">
+                    <select id="filterEquipStatus" onchange="renderEquipamentos()" class="bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-medium">
                         <option value="ALL">Todos os Status</option>
-                        <option value="Novo">🟢 Novo</option>
-                        <option value="Reuso">🟡 Reuso</option>
-                        <option value="Instalado">🔵 Instalado</option>
+                        <option value="EM_ESTOQUE">📦 Disponível (Em Estoque)</option>
+                        <option value="COM_TECNICO">👷 Na Mão dos Técnicos</option>
+                        <option value="Novo">🟢 Disponível - Novos</option>
+                        <option value="Reuso">🟡 Disponível - Reuso</option>
+                        <option value="Instalado">🔵 Provisionado (Em Clientes)</option>
                         <option value="Defeito">🔴 Defeito</option>
                     </select>
                     <button onclick="openEquipModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium px-4 py-1.5 rounded-lg shadow-sm transition flex items-center gap-2">
@@ -503,8 +536,9 @@
                             <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
                                 <th class="py-3 px-4">Login (4 Dígitos)</th>
                                 <th class="py-3 px-4">Modelo</th>
-                                <th class="py-3 px-4">Condição / Status</th>
-                                <th class="py-3 px-4">Localização / Caixa</th>
+                                <th class="py-3 px-4">Situação / Onde Está</th>
+                                <th class="py-3 px-4">Condição</th>
+                                <th class="py-3 px-4">Portador / Detalhe</th>
                                 <th class="py-3 px-4">Data Inclusão</th>
                                 <th class="py-3 px-4 text-right">Ações</th>
                             </tr>
@@ -521,12 +555,20 @@
         <section id="tab-materiais" class="tab-content hidden fade-in space-y-4">
             <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
-                    <h2 class="text-base font-semibold text-slate-800">Estoque de Materiais Não Serializados</h2>
-                    <p class="text-xs text-slate-500">Conectores, Cabo Drop, Esticadores, Alças, Abraçadeiras e insumos gerais</p>
+                    <h2 class="text-base font-semibold text-slate-800">Estoque Geral de Materiais Não Serializados</h2>
+                    <p class="text-xs text-slate-500">Disponível no almoxarifado, na mão dos técnicos, utilizado no mês e utilizado no geral</p>
                 </div>
-                <button onclick="openMaterialModal()" class="bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-4 py-2 rounded-lg shadow-sm transition flex items-center gap-2">
-                    <i class="fa-solid fa-plus"></i> Adicionar Material
-                </button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="openBaixaRetroativaModal()" class="bg-amber-600 hover:bg-amber-700 text-white text-sm font-medium px-4 py-2 rounded-lg shadow-sm transition flex items-center gap-2">
+                        <i class="fa-solid fa-clock-rotate-left"></i> Baixa Retroativa / Ajuste Saldo
+                    </button>
+                    <button onclick="openResumoModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium px-4 py-2 rounded-lg shadow-sm transition flex items-center gap-2">
+                        <i class="fa-solid fa-chart-column"></i> Ver Resumo Completo (Mês / Geral)
+                    </button>
+                    <button onclick="openMaterialModal()" class="bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-4 py-2 rounded-lg shadow-sm transition flex items-center gap-2">
+                        <i class="fa-solid fa-plus"></i> Adicionar Material
+                    </button>
+                </div>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="materiaisGrid">
@@ -745,15 +787,19 @@
                 <div>
                     <label class="block text-xs font-semibold text-slate-600 mb-1">Status / Condição *</label>
                     <select id="eqStatus" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
-                        <option value="Novo">🟢 Novo (Em Estoque)</option>
-                        <option value="Reuso">🟡 Reuso (Pronto para instalar)</option>
-                        <option value="Instalado">🔵 Instalado em Cliente</option>
+                        <option value="Novo">🟢 Disponível (Novo)</option>
+                        <option value="Reuso">🟡 Disponível (Reuso)</option>
+                        <option value="Instalado">🔵 Provisionado (Associado a Cliente)</option>
                         <option value="Defeito">🔴 Defeito / Aguardando Triagem</option>
                     </select>
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">Portador / Localização Atual</label>
-                    <input type="text" id="eqLocal" placeholder="Ex: Estoque Central, Carro Antônio, Cliente #6514" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Onde Está / Portador *</label>
+                    <select id="eqLocalPreset" onchange="syncEquipLocalInput()" class="w-full border border-slate-300 rounded-lg p-2 text-sm mb-2 bg-slate-50">
+                        <option value="Estoque Central">📦 Em Estoque Central</option>
+                        <option value="CUSTOM">✏️ Outro / Cliente / Observação...</option>
+                    </select>
+                    <input type="text" id="eqLocal" placeholder="Ex: Estoque Central, Cesta ANTÔNIO, Cliente #6514" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
                 </div>
                 <div class="flex justify-end gap-2 pt-3 border-t border-slate-200">
                     <button type="button" onclick="closeModal('modalEquip')" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Cancelar</button>
@@ -863,7 +909,7 @@
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Cole o código firebaseConfig aqui:</label>
-                    <textarea id="cloudConfigInput" rows="6" placeholder='Cole aqui o texto copiado do Firebase (const firebaseConfig = { ... })' class="w-full border border-slate-300 rounded-lg p-2.5 text-xs font-mono bg-slate-50"></textarea>
+                    <textarea id="cloudConfigInput" rows="6" placeholder='{ "apiKey": "AIzaSy...", "authDomain": "...", "projectId": "...", "storageBucket": "...", "messagingSenderId": "...", "appId": "..." }' class="w-full border border-slate-300 rounded-lg p-2.5 text-xs font-mono bg-slate-50"></textarea>
                 </div>
                 <div class="flex justify-between items-center pt-2 border-t border-slate-200">
                     <button type="button" onclick="clearCloudConfig()" class="text-xs text-rose-600 hover:underline">Desconectar Nuvem</button>
@@ -872,6 +918,81 @@
                         <button type="button" onclick="saveCloudConfig()" class="px-5 py-2 text-sm font-medium text-white bg-brand-600 hover:bg-brand-700 rounded-lg shadow-sm">Salvar e Conectar</button>
                     </div>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Baixa Retroativa / Ajuste Disponível vs Utilizado de Materiais -->
+    <div id="modalBaixaRetroativa" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full">
+            <div class="p-5 border-b border-slate-200 flex justify-between items-center">
+                <div>
+                    <h3 class="font-bold text-slate-800 text-lg flex items-center gap-2">
+                        <i class="fa-solid fa-clock-rotate-left text-amber-600"></i> Baixa Retroativa / Ajuste de Material
+                    </h3>
+                    <p class="text-xs text-slate-500">Registre materiais já utilizados anteriormente ou defina o saldo disponível hoje</p>
+                </div>
+                <button onclick="closeModal('modalBaixaRetroativa')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <form onsubmit="saveBaixaRetroativa(event)" class="p-5 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Material / Insumo *</label>
+                    <select id="retroMatSelect" onchange="updateRetroMatInfo()" required class="w-full border border-slate-300 rounded-lg p-2 text-sm font-medium"></select>
+                    <p id="retroMatSaldoInfo" class="text-xs text-emerald-700 font-semibold mt-1"></p>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Ação Desejada *</label>
+                        <select id="retroAcao" onchange="updateRetroAcaoLabel()" required class="w-full border border-slate-300 rounded-lg p-2 text-sm font-semibold">
+                            <option value="UTILIZADO">➖ Dar Baixa como Utilizado (Abater)</option>
+                            <option value="DISPONIVEL">✅ Definir Saldo Disponível Atual</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label id="retroQtdLabel" class="block text-xs font-semibold text-slate-600 mb-1">Quantidade Utilizada *</label>
+                        <input type="number" id="retroQtd" min="0" required placeholder="Ex: 150" class="w-full border border-slate-300 rounded-lg p-2 text-sm font-bold">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Data de Referência *</label>
+                        <input type="date" id="retroData" required class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Técnico / Responsável</label>
+                        <select id="retroTecnico" class="w-full border border-slate-300 rounded-lg p-2 text-sm"></select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Motivo / Observação *</label>
+                    <input type="text" id="retroObs" required placeholder="Ex: Serviços executados antes da implantação do sistema" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                </div>
+                <div class="flex justify-end gap-2 pt-3 border-t border-slate-200">
+                    <button type="button" onclick="closeModal('modalBaixaRetroativa')" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Cancelar</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-medium text-white bg-amber-600 hover:bg-amber-700 rounded-lg shadow-sm">Confirmar Ajuste</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Resumo Geral & Mensal (Disponível vs. Utilizado) -->
+    <div id="modalResumoGeral" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-5xl w-full max-h-[90vh] overflow-y-auto">
+            <div class="p-5 border-b border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sticky top-0 bg-white z-10">
+                <div>
+                    <h3 class="font-bold text-slate-900 text-lg flex items-center gap-2">
+                        <i class="fa-solid fa-chart-column text-emerald-600"></i> Painel Consolidado: Disponível vs. Utilizado
+                    </h3>
+                    <p class="text-xs text-slate-500">Visão completa de equipamentos e materiais em estoque, com técnicos, usados no mês e no geral</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <label class="text-xs font-semibold text-slate-600">Mês de Referência:</label>
+                    <input type="month" id="resumoMesInput" onchange="renderResumoModal()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold bg-slate-50">
+                    <button onclick="closeModal('modalResumoGeral')" class="text-slate-400 hover:text-slate-600 ml-2"><i class="fa-solid fa-xmark text-xl"></i></button>
+                </div>
+            </div>
+            <div class="p-5 space-y-6" id="resumoModalBody">
+                <!-- Populated dynamically -->
             </div>
         </div>
     </div>
@@ -898,54 +1019,136 @@
         let currentUser = null;
 
         const defaultTecnicos = [
-            { id: 't1', nome: 'ANTÔNIO', cargo: 'Técnico de Instalação & Reparo', telefone: '(71) 98812-3401', ativo: 'Ativo' },
-            { id: 't2', nome: 'DIOGO', cargo: 'Técnico de Instalação & Reparo', telefone: '(71) 98812-3402', ativo: 'Ativo' },
-            { id: 't3', nome: 'JHONATTA', cargo: 'Técnico de Retirada', telefone: '(71) 98812-3403', ativo: 'Ativo' },
-            { id: 't4', nome: 'VITOR', cargo: 'Técnico de Instalação & Reparo', telefone: '(71) 98812-3404', ativo: 'Ativo' },
-            { id: 't5', nome: 'ERICO', cargo: 'Técnico de Instalação & Reparo', telefone: '(71) 98812-3405', ativo: 'Ativo' },
-            { id: 't6', nome: 'HUGO', cargo: 'Técnico de Instalação & Reparo', telefone: '(71) 98812-3406', ativo: 'Ativo' }
+            { id: 't1797269671457', nome: 'LUCIANO', cargo: 'Técnico de Instalação & Reparo', telefone: '(71) 98359-1900', ativo: 'Ativo' },
+            { id: 't1797269691331', nome: 'JS SSA', cargo: 'Almoxarife / Controle', telefone: '', ativo: 'Ativo' },
+            { id: 't4', nome: 'VITOR HUGO', cargo: 'Técnico de Instalação & Reparo', telefone: '(71) 98383-2469', ativo: 'Ativo' },
+            { id: 't5', nome: 'ERICO', cargo: 'Técnico de Instalação & Reparo', telefone: '(71) 98241-2451', ativo: 'Ativo' },
+            { id: 't6', nome: 'VITOR EMANUEL', cargo: 'Técnico de Instalação & Reparo', telefone: '(75) 7602-4071', ativo: 'Ativo' }
         ];
 
-        const defaultEquipamentos = [
-            { id: 'e1', serial: '7582', modelo: 'ONT Dual Band', status: 'Instalado', local: 'Cliente #6514 (WESLEI)', data: '2026-01-05' },
-            { id: 'e2', serial: '7579', modelo: 'ONT Dual Band', status: 'Instalado', local: 'Cliente #6514 (NATHALIA)', data: '2026-01-05' },
-            { id: 'e3', serial: '7578', modelo: 'ONT Dual Band', status: 'Instalado', local: 'Cliente #6518 (ROSEMERE)', data: '2026-01-05' },
-            { id: 'e4', serial: '3846', modelo: 'ONT Dual Band', status: 'Reuso', local: 'Estoque Central (Triado)', data: '2026-01-02' },
-            { id: 'e5', serial: '3101', modelo: 'ONT Askey', status: 'Reuso', local: 'Veículo ANTÔNIO', data: '2026-01-03' }
-        ];
+        function buildBackupEquipamentos() {
+            const lotes = [
+                { inicio: 7584, fim: 7593, data: '2026-04-15' },
+                { inicio: 7700, fim: 7719, data: '2026-05-08' },
+                { inicio: 7720, fim: 7737, data: '2026-05-15' },
+                { inicio: 7738, fim: 7761, data: '2026-06-03' },
+                { inicio: 7762, fim: 7785, data: '2026-06-10' },
+                { inicio: 7786, fim: 7799, data: '2026-07-07' },
+                { inicio: 7900, fim: 7909, data: '2026-07-07' },
+                { inicio: 7910, fim: 7933, data: '2026-07-20' },
+                { inicio: 7934, fim: 7957, data: '2026-07-31' },
+                { inicio: 7958, fim: 7981, data: '2026-08-11' },
+                { inicio: 7982, fim: 7999, data: '2026-08-18' },
+                { inicio: 8100, fim: 8105, data: '2026-08-18' },
+                { inicio: 8106, fim: 8129, data: '2026-08-27' },
+                { inicio: 8130, fim: 8153, data: '2026-09-09' },
+                { inicio: 8154, fim: 8177, data: '2026-09-16' },
+                { inicio: 8178, fim: 8199, data: '2026-09-29' },
+                { inicio: 8300, fim: 8301, data: '2026-09-29' },
+                { inicio: 8302, fim: 8325, data: '2026-10-14' },
+                { inicio: 8326, fim: 8349, data: '2026-10-27' },
+                { inicio: 8350, fim: 8373, data: '2026-11-05' },
+                { inicio: 8374, fim: 8397, data: '2026-11-06' },
+                { inicio: 8398, fim: 8399, data: '2026-11-18' },
+                { inicio: 8500, fim: 8521, data: '2026-11-18' },
+                { inicio: 8522, fim: 8545, data: '2026-12-02' },
+                { inicio: 8546, fim: 8569, data: '2026-12-09' }
+            ];
+            const lista = [];
+            lotes.forEach(lote => {
+                for (let n = lote.inicio; n <= lote.fim; n++) {
+                    const serial = String(n).padStart(4, '0');
+                    lista.push({
+                        id: `eq_${serial}_backup_${serial}`,
+                        serial: serial,
+                        modelo: 'TP-Link Modelo XC330',
+                        status: 'Novo',
+                        local: 'Estoque Central',
+                        data: lote.data
+                    });
+                }
+            });
+            return lista;
+        }
+
+        const defaultEquipamentos = buildBackupEquipamentos();
 
         const defaultMateriais = [
-            { id: 'm1', nome: 'Conector Óptico APC (Novo)', qtd: 420, unidade: 'un', minimo: 100 },
-            { id: 'm2', nome: 'Cabo Drop Compacto 1FO', qtd: 3100, unidade: 'm', minimo: 500 },
+            { id: 'm1', nome: 'Conector Óptico APC (Novo)', qtd: 3800, unidade: 'un', minimo: 100 },
+            { id: 'm2', nome: 'Cabo Drop Compacto 1FO', qtd: 58000, unidade: 'm', minimo: 500 },
             { id: 'm3', nome: 'Esticador / Cunha Drop', qtd: 250, unidade: 'un', minimo: 50 },
-            { id: 'm4', nome: 'Abraçadeira Nylon (Pct 100)', qtd: 45, unidade: 'pct', minimo: 10 }
+            { id: 'm4', nome: 'Abraçadeira Nylon (Pct 100)', qtd: 45, unidade: 'pct', minimo: 10 },
+            { id: 'm5', nome: 'Esticador UTP/Fibra', qtd: 100, unidade: 'un', minimo: 50 }
         ];
 
-        const defaultOcorrencias = [
-            {
-                id: 'oc1',
-                data: '2026-01-05',
-                contrato: '6514',
-                cliente: 'WESLEI ALMEIDA DOS SANTOS',
-                bairro: 'FAZENDA GRANDE',
-                rede: 'JS SSA',
-                tipo: 'INSTALAÇÃO',
-                tecnico: 'ANTÔNIO',
-                ontNova: '7582',
-                ontTroca: '',
-                ontRemocao: '',
-                motivoDefeito: '',
-                conectNovo: 2,
-                drop: 94,
-                materiaisUsados: [
-                    { id: 'm1', nome: 'Conector Óptico APC (Novo)', qtd: 2, unidade: 'un' },
-                    { id: 'm2', nome: 'Cabo Drop Compacto 1FO', qtd: 94, unidade: 'm' }
-                ],
-                obs: ''
-            }
+        const defaultEntradas2026 = [
+            { id: 'ent_2026_01', data: '2026-12-09', materialId: 'm2', materialNome: 'Cabo Drop Compacto 1FO', qtd: 2000, unidade: 'm', entregou: 'LOJA FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_02', data: '2026-12-09', materialId: 'LOTE_EQUIP', materialNome: 'Lote TP-Link Modelo XC330 (8546 a 8569)', modelo: 'TP-Link Modelo XC330', loginInicio: '8546', loginFim: '8569', condicao: 'Novo', situacao: 'DISPONIVEL', qtd: 24, unidade: 'un', entregou: 'JS FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_03', data: '2026-12-02', materialId: 'm2', materialNome: 'Cabo Drop Compacto 1FO', qtd: 3000, unidade: 'm', entregou: 'LOJA FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_04', data: '2026-12-02', materialId: 'LOTE_EQUIP', materialNome: 'Lote TP-Link Modelo XC330 (8522 a 8545)', modelo: 'TP-Link Modelo XC330', loginInicio: '8522', loginFim: '8545', condicao: 'Novo', situacao: 'DISPONIVEL', qtd: 24, unidade: 'un', entregou: 'JS FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_05', data: '2026-11-25', materialId: 'm2', materialNome: 'Cabo Drop Compacto 1FO', qtd: 3000, unidade: 'm', entregou: 'LOJA FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_06', data: '2026-11-18', materialId: 'm2', materialNome: 'Cabo Drop Compacto 1FO', qtd: 3000, unidade: 'm', entregou: 'LOJA FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_07', data: '2026-11-18', materialId: 'LOTE_EQUIP', materialNome: 'Lote TP-Link Modelo XC330 (8398 a 8399)', modelo: 'TP-Link Modelo XC330', loginInicio: '8398', loginFim: '8399', condicao: 'Novo', situacao: 'DISPONIVEL', qtd: 2, unidade: 'un', entregou: 'JS FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_08', data: '2026-11-18', materialId: 'LOTE_EQUIP', materialNome: 'Lote TP-Link Modelo XC330 (8500 a 8521)', modelo: 'TP-Link Modelo XC330', loginInicio: '8500', loginFim: '8521', condicao: 'Novo', situacao: 'DISPONIVEL', qtd: 22, unidade: 'un', entregou: 'JS FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_09', data: '2026-11-09', materialId: 'm5', materialNome: 'Esticador UTP/Fibra', qtd: 100, unidade: 'un', entregou: 'H2I', recebeu: 'DIEGO' },
+            { id: 'ent_2026_10', data: '2026-11-09', materialId: 'm2', materialNome: 'Cabo Drop Compacto 1FO', qtd: 1000, unidade: 'm', entregou: 'LOJA FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_11', data: '2026-11-09', materialId: 'm1', materialNome: 'Conector Óptico APC (Novo)', qtd: 600, unidade: 'un', entregou: 'LOJA FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_12', data: '2026-11-06', materialId: 'LOTE_EQUIP', materialNome: 'Lote TP-Link Modelo XC330 (8374 a 8397)', modelo: 'TP-Link Modelo XC330', loginInicio: '8374', loginFim: '8397', condicao: 'Novo', situacao: 'DISPONIVEL', qtd: 24, unidade: 'un', entregou: 'JS FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_13', data: '2026-11-05', materialId: 'LOTE_EQUIP', materialNome: 'Lote TP-Link Modelo XC330 (8350 a 8373)', modelo: 'TP-Link Modelo XC330', loginInicio: '8350', loginFim: '8373', condicao: 'Novo', situacao: 'DISPONIVEL', qtd: 24, unidade: 'un', entregou: 'JS FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_14', data: '2026-10-28', materialId: 'm2', materialNome: 'Cabo Drop Compacto 1FO', qtd: 3000, unidade: 'm', entregou: 'LOJA FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_15', data: '2026-10-27', materialId: 'LOTE_EQUIP', materialNome: 'Lote TP-Link Modelo XC330 (8326 a 8349)', modelo: 'TP-Link Modelo XC330', loginInicio: '8326', loginFim: '8349', condicao: 'Novo', situacao: 'DISPONIVEL', qtd: 24, unidade: 'un', entregou: 'JS FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_16', data: '2026-10-21', materialId: 'm2', materialNome: 'Cabo Drop Compacto 1FO', qtd: 3000, unidade: 'm', entregou: 'LOJA FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_17', data: '2026-10-14', materialId: 'm2', materialNome: 'Cabo Drop Compacto 1FO', qtd: 3000, unidade: 'm', entregou: 'LOJA FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_18', data: '2026-10-14', materialId: 'LOTE_EQUIP', materialNome: 'Lote TP-Link Modelo XC330 (8302 a 8325)', modelo: 'TP-Link Modelo XC330', loginInicio: '8302', loginFim: '8325', condicao: 'Novo', situacao: 'DISPONIVEL', qtd: 24, unidade: 'un', entregou: 'JS FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_19', data: '2026-10-07', materialId: 'm2', materialNome: 'Cabo Drop Compacto 1FO', qtd: 3000, unidade: 'm', entregou: 'LOJA FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_20', data: '2026-10-07', materialId: 'm1', materialNome: 'Conector Óptico APC (Novo)', qtd: 500, unidade: 'un', entregou: 'LOJA FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_21', data: '2026-10-02', materialId: 'm2', materialNome: 'Cabo Drop Compacto 1FO', qtd: 2000, unidade: 'm', entregou: 'PAULO', recebeu: 'DIEGO' },
+            { id: 'ent_2026_22', data: '2026-09-30', materialId: 'm2', materialNome: 'Cabo Drop Compacto 1FO', qtd: 1000, unidade: 'm', entregou: 'LOJA FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_23', data: '2026-09-29', materialId: 'LOTE_EQUIP', materialNome: 'Lote TP-Link Modelo XC330 (8178 a 8199)', modelo: 'TP-Link Modelo XC330', loginInicio: '8178', loginFim: '8199', condicao: 'Novo', situacao: 'DISPONIVEL', qtd: 22, unidade: 'un', entregou: 'JS FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_24', data: '2026-09-29', materialId: 'LOTE_EQUIP', materialNome: 'Lote TP-Link Modelo XC330 (8300 a 8301)', modelo: 'TP-Link Modelo XC330', loginInicio: '8300', loginFim: '8301', condicao: 'Novo', situacao: 'DISPONIVEL', qtd: 2, unidade: 'un', entregou: 'JS FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_25', data: '2026-09-23', materialId: 'm2', materialNome: 'Cabo Drop Compacto 1FO', qtd: 2000, unidade: 'm', entregou: 'LOJA FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_26', data: '2026-09-16', materialId: 'm2', materialNome: 'Cabo Drop Compacto 1FO', qtd: 2000, unidade: 'm', entregou: 'LOJA FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_27', data: '2026-09-16', materialId: 'LOTE_EQUIP', materialNome: 'Lote TP-Link Modelo XC330 (8154 a 8177)', modelo: 'TP-Link Modelo XC330', loginInicio: '8154', loginFim: '8177', condicao: 'Novo', situacao: 'DISPONIVEL', qtd: 24, unidade: 'un', entregou: 'JS FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_28', data: '2026-09-09', materialId: 'LOTE_EQUIP', materialNome: 'Lote TP-Link Modelo XC330 (8130 a 8153)', modelo: 'TP-Link Modelo XC330', loginInicio: '8130', loginFim: '8153', condicao: 'Novo', situacao: 'DISPONIVEL', qtd: 24, unidade: 'un', entregou: 'JS FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_29', data: '2026-09-02', materialId: 'm1', materialNome: 'Conector Óptico APC (Novo)', qtd: 500, unidade: 'un', entregou: 'LOJA FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_30', data: '2026-09-02', materialId: 'm2', materialNome: 'Cabo Drop Compacto 1FO', qtd: 5000, unidade: 'm', entregou: 'LOJA FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_31', data: '2026-08-27', materialId: 'LOTE_EQUIP', materialNome: 'Lote TP-Link Modelo XC330 (8106 a 8129)', modelo: 'TP-Link Modelo XC330', loginInicio: '8106', loginFim: '8129', condicao: 'Novo', situacao: 'DISPONIVEL', qtd: 24, unidade: 'un', entregou: 'JS FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_32', data: '2026-08-26', materialId: 'm2', materialNome: 'Cabo Drop Compacto 1FO', qtd: 5000, unidade: 'm', entregou: 'LOJA FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_33', data: '2026-08-26', materialId: 'm1', materialNome: 'Conector Óptico APC (Novo)', qtd: 100, unidade: 'un', entregou: 'LOJA FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_34', data: '2026-08-19', materialId: 'm2', materialNome: 'Cabo Drop Compacto 1FO', qtd: 4000, unidade: 'm', entregou: 'LOJA FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_35', data: '2026-08-18', materialId: 'LOTE_EQUIP', materialNome: 'Lote TP-Link Modelo XC330 (7982 a 7999)', modelo: 'TP-Link Modelo XC330', loginInicio: '7982', loginFim: '7999', condicao: 'Novo', situacao: 'DISPONIVEL', qtd: 18, unidade: 'un', entregou: 'JS FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_36', data: '2026-08-18', materialId: 'LOTE_EQUIP', materialNome: 'Lote TP-Link Modelo XC330 (8100 a 8105)', modelo: 'TP-Link Modelo XC330', loginInicio: '8100', loginFim: '8105', condicao: 'Novo', situacao: 'DISPONIVEL', qtd: 6, unidade: 'un', entregou: 'JS FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_37', data: '2026-08-11', materialId: 'LOTE_EQUIP', materialNome: 'Lote TP-Link Modelo XC330 (7958 a 7981)', modelo: 'TP-Link Modelo XC330', loginInicio: '7958', loginFim: '7981', condicao: 'Novo', situacao: 'DISPONIVEL', qtd: 24, unidade: 'un', entregou: 'JS FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_38', data: '2026-08-05', materialId: 'm2', materialNome: 'Cabo Drop Compacto 1FO', qtd: 5000, unidade: 'm', entregou: 'LOJA FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_39', data: '2026-07-31', materialId: 'LOTE_EQUIP', materialNome: 'Lote TP-Link Modelo XC330 (7934 a 7957)', modelo: 'TP-Link Modelo XC330', loginInicio: '7934', loginFim: '7957', condicao: 'Novo', situacao: 'DISPONIVEL', qtd: 24, unidade: 'un', entregou: 'JS FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_40', data: '2026-07-29', materialId: 'm1', materialNome: 'Conector Óptico APC (Novo)', qtd: 500, unidade: 'un', entregou: 'TAWAN', recebeu: 'DIEGO' },
+            { id: 'ent_2026_41', data: '2026-07-22', materialId: 'm2', materialNome: 'Cabo Drop Compacto 1FO', qtd: 2000, unidade: 'm', entregou: 'CAIO', recebeu: 'DIEGO' },
+            { id: 'ent_2026_42', data: '2026-07-20', materialId: 'LOTE_EQUIP', materialNome: 'Lote TP-Link Modelo XC330 (7910 a 7933)', modelo: 'TP-Link Modelo XC330', loginInicio: '7910', loginFim: '7933', condicao: 'Novo', situacao: 'DISPONIVEL', qtd: 24, unidade: 'un', entregou: 'JS FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_43', data: '2026-07-17', materialId: 'm2', materialNome: 'Cabo Drop Compacto 1FO', qtd: 2000, unidade: 'm', entregou: 'CAIO', recebeu: 'DIEGO' },
+            { id: 'ent_2026_44', data: '2026-07-07', materialId: 'LOTE_EQUIP', materialNome: 'Lote TP-Link Modelo XC330 (7786 a 7799)', modelo: 'TP-Link Modelo XC330', loginInicio: '7786', loginFim: '7799', condicao: 'Novo', situacao: 'DISPONIVEL', qtd: 14, unidade: 'un', entregou: 'JS FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_45', data: '2026-07-07', materialId: 'LOTE_EQUIP', materialNome: 'Lote TP-Link Modelo XC330 (7900 a 7909)', modelo: 'TP-Link Modelo XC330', loginInicio: '7900', loginFim: '7909', condicao: 'Novo', situacao: 'DISPONIVEL', qtd: 10, unidade: 'un', entregou: 'JS FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_46', data: '2026-06-23', materialId: 'm1', materialNome: 'Conector Óptico APC (Novo)', qtd: 500, unidade: 'un', entregou: 'TAWAN', recebeu: 'DIEGO' },
+            { id: 'ent_2026_47', data: '2026-06-17', materialId: 'm2', materialNome: 'Cabo Drop Compacto 1FO', qtd: 6000, unidade: 'm', entregou: 'CAIO', recebeu: 'DIEGO' },
+            { id: 'ent_2026_48', data: '2026-06-10', materialId: 'LOTE_EQUIP', materialNome: 'Lote TP-Link Modelo XC330 (7762 a 7785)', modelo: 'TP-Link Modelo XC330', loginInicio: '7762', loginFim: '7785', condicao: 'Novo', situacao: 'DISPONIVEL', qtd: 24, unidade: 'un', entregou: 'JS FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_49', data: '2026-06-04', materialId: 'm2', materialNome: 'Cabo Drop Compacto 1FO', qtd: 4000, unidade: 'm', entregou: 'CAIO', recebeu: 'DIEGO' },
+            { id: 'ent_2026_50', data: '2026-06-03', materialId: 'LOTE_EQUIP', materialNome: 'Lote TP-Link Modelo XC330 (7738 a 7761)', modelo: 'TP-Link Modelo XC330', loginInicio: '7738', loginFim: '7761', condicao: 'Novo', situacao: 'DISPONIVEL', qtd: 24, unidade: 'un', entregou: 'JS FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_51', data: '2026-05-20', materialId: 'm1', materialNome: 'Conector Óptico APC (Novo)', qtd: 500, unidade: 'un', entregou: 'CAIO', recebeu: 'DIEGO' },
+            { id: 'ent_2026_52', data: '2026-05-15', materialId: 'LOTE_EQUIP', materialNome: 'Lote TP-Link Modelo XC330 (7720 a 7737)', modelo: 'TP-Link Modelo XC330', loginInicio: '7720', loginFim: '7737', condicao: 'Novo', situacao: 'DISPONIVEL', qtd: 18, unidade: 'un', entregou: 'JS FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_53', data: '2026-05-08', materialId: 'LOTE_EQUIP', materialNome: 'Lote TP-Link Modelo XC330 (7700 a 7719)', modelo: 'TP-Link Modelo XC330', loginInicio: '7700', loginFim: '7719', condicao: 'Novo', situacao: 'DISPONIVEL', qtd: 20, unidade: 'un', entregou: 'JS FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_54', data: '2026-04-20', materialId: 'm1', materialNome: 'Conector Óptico APC (Novo)', qtd: 200, unidade: 'un', entregou: 'LOJA FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_55', data: '2026-04-16', materialId: 'm2', materialNome: 'Cabo Drop Compacto 1FO', qtd: 4000, unidade: 'm', entregou: 'CAIO', recebeu: 'DIEGO' },
+            { id: 'ent_2026_56', data: '2026-04-15', materialId: 'LOTE_EQUIP', materialNome: 'Lote TP-Link Modelo XC330 (7584 a 7593)', modelo: 'TP-Link Modelo XC330', loginInicio: '7584', loginFim: '7593', condicao: 'Novo', situacao: 'DISPONIVEL', qtd: 10, unidade: 'un', entregou: 'JS FSA', recebeu: 'DIEGO' },
+            { id: 'ent_2026_57', data: '2026-03-09', materialId: 'm1', materialNome: 'Conector Óptico APC (Novo)', qtd: 500, unidade: 'un', entregou: 'CAIO', recebeu: 'DIEGO' },
+            { id: 'ent_2026_58', data: '2026-02-13', materialId: 'm2', materialNome: 'Cabo Drop Compacto 1FO', qtd: 6000, unidade: 'm', entregou: 'CAIO', recebeu: 'DIEGO' },
+            { id: 'ent_2026_59', data: '2026-02-04', materialId: 'm2', materialNome: 'Cabo Drop Compacto 1FO', qtd: 4000, unidade: 'm', entregou: 'CAIO', recebeu: 'DIEGO' },
+            { id: 'ent_2026_60', data: '2026-01-09', materialId: 'm1', materialNome: 'Conector Óptico APC (Novo)', qtd: 500, unidade: 'un', entregou: 'TAWAN', recebeu: 'DIEGO' },
+            { id: 'ent_2026_61', data: '2026-01-09', materialId: 'm2', materialNome: 'Cabo Drop Compacto 1FO', qtd: 5000, unidade: 'm', entregou: 'TAWA', recebeu: 'DIEGO' }
         ];
 
-        const CACHE_PREFIX = 'js_ssa_cache_v1_';
+        const defaultOcorrencias = [];
+
+        // Live In-Memory State (restored from local cache first, then synced with Firestore)
+        const CACHE_PREFIX = 'js_ssa_cache_v2_';
         function loadCache(key, fallback) {
             try {
                 const localRaw = localStorage.getItem(CACHE_PREFIX + key);
@@ -1025,21 +1228,9 @@
         ]);
         let materiais = loadCache('materiais', [...defaultMateriais]);
         let ocorrencias = loadCache('ocorrencias', [...defaultOcorrencias]);
-        let entradas = loadCache('entradas', [
-            { id: 'ent1', data: '2026-01-02', materialId: 'm1', materialNome: 'Conector Óptico APC (Novo)', qtd: 500, unidade: 'un', entregou: 'Distribuidora Fibra', recebeu: 'Almoxarifado JS' },
-            { id: 'ent2', data: '2026-01-02', materialId: 'm2', materialNome: 'Cabo Drop Compacto 1FO', qtd: 4000, unidade: 'm', entregou: 'Distribuidora Fibra', recebeu: 'Almoxarifado JS' }
-        ]);
-        let saidas = loadCache('saidas', [
-            { id: 'sai1', data: '2026-01-03', tecnico: 'ANTÔNIO', materialId: 'm1', materialNome: 'Conector Óptico APC (Novo)', qtdSerial: '50', unidade: 'un' },
-            { id: 'sai2', data: '2026-01-03', tecnico: 'ANTÔNIO', materialId: 'm2', materialNome: 'Cabo Drop Compacto 1FO', qtdSerial: '500', unidade: 'm' },
-            { id: 'sai3', data: '2026-01-03', tecnico: 'DIOGO', materialId: 'm1', materialNome: 'Conector Óptico APC (Novo)', qtdSerial: '40', unidade: 'un' },
-            { id: 'sai4', data: '2026-01-03', tecnico: 'DIOGO', materialId: 'm2', materialNome: 'Cabo Drop Compacto 1FO', qtdSerial: '400', unidade: 'm' }
-        ]);
-        let cestas = loadCache('cestas', {
-            'ANTÔNIO': { 'Conector Óptico APC (Novo)': 42, 'Cabo Drop Compacto 1FO': 202 },
-            'DIOGO': { 'Conector Óptico APC (Novo)': 38, 'Cabo Drop Compacto 1FO': 270 }
-        });
-
+        let entradas = loadCache('entradas', [...defaultEntradas2026]);
+        let saidas = loadCache('saidas', []);
+        let cestas = loadCache('cestas', {});
         let initializedFlags = { tecnicos: false, equipamentos: false, modelos: false, materiais: false, ocorrencias: false, entradas: false, saidas: false, cestas: false };
 
         function updateSyncIndicator(statusText, isSaving = false) {
@@ -1107,6 +1298,45 @@
             a.click();
             URL.revokeObjectURL(url);
             showToast('Arquivo de backup baixado com sucesso!');
+        };
+
+        window.importBackupFile = function(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async function(e) {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (Array.isArray(data.tecnicos)) tecnicos = data.tecnicos;
+                    if (Array.isArray(data.equipamentos)) equipamentos = data.equipamentos;
+                    if (Array.isArray(data.materiais)) materiais = data.materiais;
+                    if (Array.isArray(data.entradas)) entradas = data.entradas;
+                    if (Array.isArray(data.saidas)) saidas = data.saidas;
+                    if (data.cestas && typeof data.cestas === 'object') cestas = data.cestas;
+                    if (Array.isArray(data.ocorrencias)) ocorrencias = data.ocorrencias;
+
+                    saveWindowCache();
+                    renderAllActiveViews();
+
+                    if (db && currentUser) {
+                        for (const t of tecnicos) await persistItem('tecnicos', t);
+                        for (const eq of equipamentos) await persistItem('equipamentos', eq);
+                        for (const m of materiais) await persistItem('materiais', m);
+                        for (const ent of entradas) await persistItem('entradas', ent);
+                        for (const sai of saidas) await persistItem('saidas', sai);
+                        for (const [techName, items] of Object.entries(cestas)) {
+                            await persistItem('cestas', { id: techName, tecnico: techName, itens: items });
+                        }
+                        for (const oc of ocorrencias) await persistItem('ocorrencias', oc);
+                    }
+                    showToast('Backup restaurado com sucesso!');
+                } catch (err) {
+                    showToast('Arquivo JSON inválido. Verifique o arquivo selecionado.', true);
+                } finally {
+                    event.target.value = '';
+                }
+            };
+            reader.readAsText(file);
         };
 
         async function initCloudSync() {
@@ -1426,6 +1656,15 @@
                 });
                 if (currentVal) sel.value = currentVal;
             });
+
+            const eqLocalPreset = document.getElementById('eqLocalPreset');
+            if (eqLocalPreset) {
+                eqLocalPreset.innerHTML = `
+                    <option value="Estoque Central">📦 Em Estoque Central</option>
+                    ${tecnicos.map(t => `<option value="Cesta ${t.nome}">👷 Na Mão de ${t.nome}</option>`).join('')}
+                    <option value="CUSTOM">✏️ Outro / Cliente / Defeito...</option>
+                `;
+            }
         }
 
         function populateMaterialSelects() {
@@ -1464,7 +1703,7 @@
                     <td class="py-3 px-4 text-slate-600 text-xs sm:text-sm">${ent.entregou}</td>
                     <td class="py-3 px-4 text-slate-600 text-xs sm:text-sm">${ent.recebeu}</td>
                     <td class="py-3 px-4 text-right whitespace-nowrap">
-                        ${ent.materialId !== 'LOTE_EQUIP' ? `<button onclick="editEntrada('${ent.id}')" class="text-brand-600 hover:text-brand-800 p-1 mr-1" title="Editar entrada"><i class="fa-solid fa-pen-to-square"></i></button>` : ''}
+                        <button onclick="editEntrada('${ent.id}')" class="text-brand-600 hover:text-brand-800 p-1 mr-1" title="Editar entrada"><i class="fa-solid fa-pen-to-square"></i></button>
                         <button onclick="deleteEntrada('${ent.id}')" class="text-rose-500 hover:text-rose-700 p-1" title="Excluir entrada"><i class="fa-solid fa-trash"></i></button>
                     </td>
                 </tr>
@@ -1473,6 +1712,12 @@
         window.editEntrada = function(id) {
             const ent = entradas.find(x => x.id === id);
             if (!ent) return;
+
+            if (ent.materialId === 'LOTE_EQUIP') {
+                editEntradaEquipamento(ent);
+                return;
+            }
+
             document.getElementById('entEditId').value = ent.id;
             document.getElementById('entData').value = ent.data;
             if (materiais.some(m => m.id === ent.materialId)) {
@@ -1560,7 +1805,21 @@
 
         window.deleteEntrada = async function(id) {
             const ent = entradas.find(x => x.id === id);
-            if (ent && ent.materialId !== 'LOTE_EQUIP') {
+            if (ent && ent.materialId === 'LOTE_EQUIP') {
+                const parsed = parseLoteEntradaMeta(ent);
+                if (parsed) {
+                    const ini = parseInt(parsed.loginInicio, 10);
+                    const fim = parseInt(parsed.loginFim, 10);
+                    for (let num = ini; num <= fim; num++) {
+                        const serial = String(num).padStart(4, '0');
+                        const eq = equipamentos.find(x => x.serial === serial);
+                        if (eq) {
+                            equipamentos = equipamentos.filter(x => x.id !== eq.id);
+                            await removePersistedItem('equipamentos', eq.id);
+                        }
+                    }
+                }
+            } else if (ent) {
                 const matObj = materiais.find(m => m.id === ent.materialId);
                 if (matObj) {
                     matObj.qtd = Math.max(0, matObj.qtd - (parseInt(ent.qtd) || 0));
@@ -1571,8 +1830,75 @@
             renderEntradas();
             renderMateriais();
             renderTiposMateriais();
+            renderEquipamentos();
+            populateEquipSelects();
             await removePersistedItem('entradas', id);
             showToast('Entrada removida e saldo ajustado.');
+        };
+
+        function parseLoteEntradaMeta(ent) {
+            if (ent.loginInicio && ent.loginFim) {
+                return {
+                    modelo: ent.modelo || modelosEquipamentos[0] || 'TP-Link Modelo XC330',
+                    loginInicio: ent.loginInicio,
+                    loginFim: ent.loginFim,
+                    condicao: ent.condicao || 'Novo',
+                    situacao: ent.situacao || (String(ent.materialNome || '').includes('Provisionado') ? 'PROVISIONADO' : 'DISPONIVEL'),
+                    clienteInfo: ent.clienteInfo || ''
+                };
+            }
+            const match = String(ent.materialNome || '').match(/^Lote\s+(.+?)\s+\((\d{4})\s+a\s+(\d{4})\)/);
+            if (match) {
+                const sampleEq = equipamentos.find(e => e.serial === match[2]);
+                return {
+                    modelo: match[1].trim(),
+                    loginInicio: match[2],
+                    loginFim: match[3],
+                    condicao: sampleEq && sampleEq.status === 'Reuso' ? 'Reuso' : 'Novo',
+                    situacao: String(ent.materialNome || '').includes('Provisionado') ? 'PROVISIONADO' : 'DISPONIVEL',
+                    clienteInfo: ''
+                };
+            }
+            return null;
+        }
+
+        window.editEntradaEquipamento = function(ent) {
+            const meta = parseLoteEntradaMeta(ent);
+            if (!meta) {
+                showToast('Não foi possível identificar a faixa de login deste lote.', true);
+                return;
+            }
+            populateModelosSelects();
+            document.getElementById('entEqEditId').value = ent.id;
+            document.getElementById('entEqData').value = ent.data;
+            if (modelosEquipamentos.includes(meta.modelo)) {
+                document.getElementById('entEqModelo').value = meta.modelo;
+            }
+            document.getElementById('entEqLoginInicio').value = meta.loginInicio;
+            document.getElementById('entEqLoginFim').value = meta.loginFim;
+            document.getElementById('entEqStatus').value = meta.condicao;
+            document.getElementById('entEqSituacao').value = meta.situacao;
+            document.getElementById('entEqClienteInfo').value = meta.clienteInfo || '';
+            document.getElementById('entEqEntregou').value = ent.entregou || '';
+            document.getElementById('entEqRecebeu').value = ent.recebeu || '';
+
+            toggleEntEqClienteField();
+            document.getElementById('btnCancelEditEntradaEquip').classList.remove('hidden');
+            document.getElementById('btnSubmitEntradaEquip').innerHTML = '<i class="fa-solid fa-check"></i> Salvar Alteração do Lote';
+            document.getElementById('formEntradaEquip').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        };
+
+        window.cancelEditEntradaEquip = function() {
+            document.getElementById('entEqEditId').value = '';
+            document.getElementById('entEqLoginInicio').value = '';
+            document.getElementById('entEqLoginFim').value = '';
+            document.getElementById('entEqClienteInfo').value = '';
+            document.getElementById('entEqEntregou').value = '';
+            document.getElementById('entEqRecebeu').value = '';
+            document.getElementById('entEqSituacao').value = 'DISPONIVEL';
+            toggleEntEqClienteField();
+            document.getElementById('btnCancelEditEntradaEquip').classList.add('hidden');
+            document.getElementById('btnSubmitEntradaEquip').innerHTML = '<i class="fa-solid fa-layer-group"></i> Dar Entrada no Lote de Equipamentos';
         };
 
         window.populateModelosSelects = function() {
@@ -1633,6 +1959,7 @@
         window.updateLotePreview = function() {
             const ini = document.getElementById('entEqLoginInicio').value.trim();
             const fim = document.getElementById('entEqLoginFim').value.trim();
+            const sit = document.getElementById('entEqSituacao')?.value || 'DISPONIVEL';
             const prev = document.getElementById('lotePreviewText');
             if (!prev) return;
             if (/^\d{4}$/.test(ini) && /^\d{4}$/.test(fim)) {
@@ -1640,20 +1967,34 @@
                 const b = parseInt(fim, 10);
                 if (b >= a) {
                     const total = b - a + 1;
-                    prev.innerHTML = `<i class="fa-solid fa-check-circle mr-1"></i> Serão adicionados <strong>${total} equipamento(s)</strong> (Login ${ini} até ${fim}) no Estoque Central.`;
+                    const dest = sit === 'PROVISIONADO' ? 'como <strong>Provisionado (Associado a Cliente)</strong>' : 'como <strong>Disponível no Estoque Central</strong>';
+                    prev.innerHTML = `<i class="fa-solid fa-check-circle mr-1"></i> Serão adicionados <strong>${total} equipamento(s)</strong> (Login ${ini} até ${fim}) ${dest}.`;
                     return;
                 }
             }
             prev.textContent = 'Informe o login inicial e final de 4 dígitos (ex: 8524 a 8547).';
         };
 
+        window.toggleEntEqClienteField = function() {
+            const sit = document.getElementById('entEqSituacao')?.value;
+            const box = document.getElementById('entEqClienteBox');
+            if (box) {
+                if (sit === 'PROVISIONADO') box.classList.remove('hidden');
+                else box.classList.add('hidden');
+            }
+            updateLotePreview();
+        };
+
         window.saveEntradaEquipamentoLote = async function(e) {
             e.preventDefault();
+            const editId = document.getElementById('entEqEditId').value;
             const data = document.getElementById('entEqData').value;
             const modelo = document.getElementById('entEqModelo').value;
             const iniStr = document.getElementById('entEqLoginInicio').value.trim();
             const fimStr = document.getElementById('entEqLoginFim').value.trim();
-            const status = document.getElementById('entEqStatus').value;
+            const condicao = document.getElementById('entEqStatus').value;
+            const situacao = document.getElementById('entEqSituacao')?.value || 'DISPONIVEL';
+            const clienteInfo = document.getElementById('entEqClienteInfo')?.value.trim();
             const entregou = document.getElementById('entEqEntregou').value.trim();
             const recebeu = document.getElementById('entEqRecebeu').value.trim();
 
@@ -1664,6 +2005,30 @@
                 return;
             }
 
+            if (editId) {
+                const oldEnt = entradas.find(x => x.id === editId);
+                const oldMeta = oldEnt ? parseLoteEntradaMeta(oldEnt) : null;
+                if (oldMeta) {
+                    const oldIni = parseInt(oldMeta.loginInicio, 10);
+                    const oldFim = parseInt(oldMeta.loginFim, 10);
+                    for (let num = oldIni; num <= oldFim; num++) {
+                        if (num < ini || num > fim) {
+                            const serial = String(num).padStart(4, '0');
+                            const eqRem = equipamentos.find(x => x.serial === serial);
+                            if (eqRem) {
+                                equipamentos = equipamentos.filter(x => x.id !== eqRem.id);
+                                await removePersistedItem('equipamentos', eqRem.id);
+                            }
+                        }
+                    }
+                }
+            }
+
+            const finalStatus = situacao === 'PROVISIONADO' ? 'Instalado' : condicao;
+            const finalLocal = situacao === 'PROVISIONADO'
+                ? `Provisionado (${clienteInfo || 'Cliente Anterior'})`
+                : 'Estoque Central';
+
             let count = 0;
             for (let num = ini; num <= fim; num++) {
                 const serial = String(num).padStart(4, '0');
@@ -1672,8 +2037,8 @@
                     id: existing ? existing.id : 'eq_' + serial + '_' + Date.now() + '_' + num,
                     serial: serial,
                     modelo: modelo,
-                    status: status,
-                    local: 'Estoque Central',
+                    status: finalStatus,
+                    local: finalLocal,
                     data: data
                 };
                 if (existing) {
@@ -1686,24 +2051,39 @@
             }
 
             const entLog = {
-                id: 'ent_eq_' + Date.now(),
+                id: editId || 'ent_eq_' + Date.now(),
                 data: data,
                 materialId: 'LOTE_EQUIP',
-                materialNome: `Lote ${modelo} (${iniStr} a ${fimStr})`,
+                materialNome: `Lote ${modelo} (${iniStr} a ${fimStr}) - ${situacao === 'PROVISIONADO' ? 'Provisionado' : 'Disponível'}`,
+                modelo: modelo,
+                loginInicio: iniStr,
+                loginFim: fimStr,
+                condicao: condicao,
+                situacao: situacao,
+                clienteInfo: clienteInfo || '',
                 qtd: count,
                 unidade: 'un',
                 entregou: entregou,
                 recebeu: recebeu
             };
-            entradas.unshift(entLog);
-            await persistItem('entradas', entLog);
 
-            document.getElementById('entEqLoginInicio').value = '';
-            document.getElementById('entEqLoginFim').value = '';
+            if (editId) {
+                const idx = entradas.findIndex(x => x.id === editId);
+                if (idx !== -1) entradas[idx] = entLog;
+                cancelEditEntradaEquip();
+                showToast(`Lote atualizado (${count} equipamentos de ${iniStr} a ${fimStr})!`);
+            } else {
+                entradas.unshift(entLog);
+                document.getElementById('entEqLoginInicio').value = '';
+                document.getElementById('entEqLoginFim').value = '';
+                if (document.getElementById('entEqClienteInfo')) document.getElementById('entEqClienteInfo').value = '';
+                showToast(`${count} equipamentos (${modelo}) salvos como ${situacao === 'PROVISIONADO' ? 'Provisionados' : 'Disponíveis'}!`);
+            }
+
+            await persistItem('entradas', entLog);
             renderEntradas();
             renderEquipamentos();
             populateEquipSelects();
-            showToast(`${count} equipamentos (${modelo}) adicionados ao Estoque Central!`);
         };
 
         window.populateEquipSelects = function() {
@@ -2059,6 +2439,7 @@
             showToast('Ocorrência excluída.');
         };
 
+        // --- TAB: DASHBOARD / RELATÓRIO MENSAL E GERAL ---
         window.renderDashboard = function() {
             const periodo = document.getElementById('filterPeriodoDash')?.value || 'ALL';
             const techFilter = document.getElementById('filterTechDash')?.value || 'ALL';
@@ -2126,11 +2507,75 @@
             }
         };
 
+        // --- TAB: EQUIPAMENTOS ---
+        function getEquipLocationCategory(eq) {
+            const loc = String(eq.local || '');
+            if (eq.status === 'Instalado') return 'INSTALADO';
+            if (eq.status === 'Defeito') return 'DEFEITO';
+            if (loc.startsWith('Cesta ') || loc.startsWith('Veículo ')) return 'COM_TECNICO';
+            return 'EM_ESTOQUE';
+        }
+
+        window.setEquipStatusFilter = function(val) {
+            const sel = document.getElementById('filterEquipStatus');
+            if (sel) {
+                sel.value = val;
+                renderEquipamentos();
+            }
+        };
+
         window.renderEquipamentos = function() {
+            const cardsEl = document.getElementById('equipStatusCards');
+            if (cardsEl) {
+                const emEstoque = equipamentos.filter(e => getEquipLocationCategory(e) === 'EM_ESTOQUE').length;
+                const comTecnicos = equipamentos.filter(e => getEquipLocationCategory(e) === 'COM_TECNICO').length;
+                const instalados = equipamentos.filter(e => getEquipLocationCategory(e) === 'INSTALADO').length;
+                const defeitos = equipamentos.filter(e => getEquipLocationCategory(e) === 'DEFEITO').length;
+
+                cardsEl.innerHTML = `
+                    <button onclick="setEquipStatusFilter('ALL')" class="text-left bg-white p-3.5 rounded-xl border border-slate-200 hover:border-brand-400 shadow-sm transition">
+                        <span class="text-[11px] font-semibold text-slate-500 block">Total Cadastrado</span>
+                        <span class="text-xl font-bold text-slate-900">${equipamentos.length}</span>
+                    </button>
+                    <button onclick="setEquipStatusFilter('EM_ESTOQUE')" class="text-left bg-emerald-50/70 p-3.5 rounded-xl border border-emerald-200 hover:border-emerald-400 shadow-sm transition">
+                        <span class="text-[11px] font-semibold text-emerald-700 block">📦 Disponível (Estoque)</span>
+                        <span class="text-xl font-bold text-emerald-900">${emEstoque}</span>
+                    </button>
+                    <button onclick="setEquipStatusFilter('COM_TECNICO')" class="text-left bg-amber-50/70 p-3.5 rounded-xl border border-amber-200 hover:border-amber-400 shadow-sm transition">
+                        <span class="text-[11px] font-semibold text-amber-700 block">👷 Na Mão dos Técnicos</span>
+                        <span class="text-xl font-bold text-amber-900">${comTecnicos}</span>
+                    </button>
+                    <button onclick="setEquipStatusFilter('Instalado')" class="text-left bg-blue-50/70 p-3.5 rounded-xl border border-blue-200 hover:border-blue-400 shadow-sm transition">
+                        <span class="text-[11px] font-semibold text-blue-700 block">🔵 Provisionados (Clientes)</span>
+                        <span class="text-xl font-bold text-blue-900">${instalados}</span>
+                    </button>
+                    <button onclick="setEquipStatusFilter('Defeito')" class="text-left bg-rose-50/70 p-3.5 rounded-xl border border-rose-200 hover:border-rose-400 shadow-sm transition">
+                        <span class="text-[11px] font-semibold text-rose-700 block">🔴 Com Defeito</span>
+                        <span class="text-xl font-bold text-rose-900">${defeitos}</span>
+                    </button>
+                `;
+            }
+
             const tbody = document.getElementById('equipamentosBody');
             if (!tbody) return;
             const filter = document.getElementById('filterEquipStatus')?.value || 'ALL';
-            const list = equipamentos.filter(e => filter === 'ALL' || e.status === filter);
+            const search = (document.getElementById('searchEquipSerial')?.value || '').toLowerCase().trim();
+
+            const list = equipamentos.filter(e => {
+                const cat = getEquipLocationCategory(e);
+                let matchStatus = true;
+                if (filter === 'EM_ESTOQUE') matchStatus = cat === 'EM_ESTOQUE';
+                else if (filter === 'COM_TECNICO') matchStatus = cat === 'COM_TECNICO';
+                else if (filter === 'Novo' || filter === 'Reuso') matchStatus = cat === 'EM_ESTOQUE' && e.status === filter;
+                else if (filter !== 'ALL') matchStatus = e.status === filter;
+
+                const matchSearch = !search ||
+                    String(e.serial || '').toLowerCase().includes(search) ||
+                    String(e.modelo || '').toLowerCase().includes(search) ||
+                    String(e.local || '').toLowerCase().includes(search);
+
+                return matchStatus && matchSearch;
+            });
 
             const badgeMap = {
                 'Novo': 'bg-emerald-100 text-emerald-800',
@@ -2139,26 +2584,76 @@
                 'Defeito': 'bg-rose-100 text-rose-800'
             };
 
-            tbody.innerHTML = list.map(eq => `
-                <tr class="hover:bg-slate-50 transition">
-                    <td class="py-3 px-4 font-bold text-slate-900 tracking-wider">#${eq.serial}</td>
-                    <td class="py-3 px-4 text-slate-700 font-medium">${eq.modelo}</td>
-                    <td class="py-3 px-4"><span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${badgeMap[eq.status] || 'bg-slate-100 text-slate-700'}">${eq.status}</span></td>
-                    <td class="py-3 px-4 text-xs text-slate-600">${eq.local || '-'}</td>
-                    <td class="py-3 px-4 text-xs text-slate-500">${(eq.data || '').split('-').reverse().join('/')}</td>
-                    <td class="py-3 px-4 text-right whitespace-nowrap">
-                        <button onclick="openEquipModal('${eq.id}')" class="text-brand-600 hover:text-brand-800 p-1"><i class="fa-solid fa-pen-to-square"></i></button>
-                        <button onclick="deleteEquipamento('${eq.id}')" class="text-rose-500 hover:text-rose-700 p-1"><i class="fa-solid fa-trash"></i></button>
-                    </td>
-                </tr>
-            `).join('') || `<tr><td colspan="6" class="py-6 text-center text-slate-400">Nenhum equipamento encontrado.</td></tr>`;
+            const situacaoBadge = {
+                'EM_ESTOQUE': '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">📦 Disponível</span>',
+                'COM_TECNICO': '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">👷 Com Técnico</span>',
+                'INSTALADO': '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-800">🔵 Provisionado</span>',
+                'DEFEITO': '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800">🔴 Defeito</span>'
+            };
+
+            tbody.innerHTML = list.map(eq => {
+                const cat = getEquipLocationCategory(eq);
+                return `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="py-3 px-4 font-bold text-slate-900 tracking-wider">#${eq.serial}</td>
+                        <td class="py-3 px-4 text-slate-700 font-medium">${eq.modelo}</td>
+                        <td class="py-3 px-4">${situacaoBadge[cat]}</td>
+                        <td class="py-3 px-4"><span class="px-2 py-0.5 rounded text-xs font-semibold ${badgeMap[eq.status] || 'bg-slate-100 text-slate-700'}">${eq.status === 'Instalado' ? 'Provisionado' : eq.status}</span></td>
+                        <td class="py-3 px-4 text-xs font-medium text-slate-700">${eq.local || '-'}</td>
+                        <td class="py-3 px-4 text-xs text-slate-500">${(eq.data || '').split('-').reverse().join('/')}</td>
+                        <td class="py-3 px-4 text-right whitespace-nowrap space-x-1">
+                            ${cat !== 'INSTALADO' ? `<button onclick="marcarEquipProvisionado('${eq.id}')" class="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 px-2 py-0.5 rounded text-[11px] font-semibold" title="Marcar como Provisionado (Associado ao cliente)">Provisionado</button>` : ''}
+                            ${cat !== 'EM_ESTOQUE' ? `<button onclick="devolverEquipamentoEstoque('${eq.id}')" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded text-[11px] font-semibold" title="Marcar como Disponível no estoque">Disponível</button>` : ''}
+                            <button onclick="openEquipModal('${eq.id}')" class="text-brand-600 hover:text-brand-800 p-1" title="Editar detalhes"><i class="fa-solid fa-pen-to-square"></i></button>
+                            <button onclick="deleteEquipamento('${eq.id}')" class="text-rose-500 hover:text-rose-700 p-1" title="Remover"><i class="fa-solid fa-trash"></i></button>
+                        </td>
+                    </tr>
+                `;
+            }).join('') || `<tr><td colspan="7" class="py-6 text-center text-slate-400">Nenhum equipamento encontrado para este filtro.</td></tr>`;
+        };
+
+        window.marcarEquipProvisionado = async function(id) {
+            const eq = equipamentos.find(x => x.id === id);
+            if (!eq) return;
+            eq.status = 'Instalado';
+            if (!eq.local || eq.local === 'Estoque Central' || eq.local.startsWith('Cesta ')) {
+                eq.local = 'Provisionado (Cliente)';
+            }
+            renderEquipamentos();
+            populateEquipSelects();
+            renderCestas();
+            await persistItem('equipamentos', eq);
+            showToast(`Equipamento #${eq.serial} marcado como Provisionado (associado ao cliente)!`);
+        };
+
+        window.devolverEquipamentoEstoque = async function(id) {
+            const eq = equipamentos.find(x => x.id === id);
+            if (!eq) return;
+            eq.local = 'Estoque Central';
+            if (eq.status === 'Instalado' || eq.status === 'Defeito') eq.status = 'Reuso';
+            renderEquipamentos();
+            populateEquipSelects();
+            renderCestas();
+            await persistItem('equipamentos', eq);
+            showToast(`Equipamento #${eq.serial} marcado como Disponível no Estoque Central!`);
+        };
+
+        window.syncEquipLocalInput = function() {
+            const preset = document.getElementById('eqLocalPreset').value;
+            const input = document.getElementById('eqLocal');
+            if (preset !== 'CUSTOM') {
+                input.value = preset;
+            } else {
+                input.focus();
+            }
         };
 
         window.openEquipModal = function(id = null) {
             document.getElementById('formEquip').reset();
             document.getElementById('eqId').value = '';
             populateModelosSelects();
-            document.getElementById('modalEquipTitle').textContent = id ? 'Editar Equipamento' : 'Cadastrar Equipamento Avulso';
+            populateTechSelects();
+            document.getElementById('modalEquipTitle').textContent = id ? 'Alterar Status / Localização do Equipamento' : 'Cadastrar Equipamento Avulso';
             if (id) {
                 const eq = equipamentos.find(x => x.id === id);
                 if (eq) {
@@ -2166,10 +2661,251 @@
                     document.getElementById('eqSerial').value = eq.serial;
                     document.getElementById('eqModelo').value = eq.modelo;
                     document.getElementById('eqStatus').value = eq.status;
-                    document.getElementById('eqLocal').value = eq.local || '';
+                    document.getElementById('eqLocal').value = eq.local || 'Estoque Central';
+                    const presetEl = document.getElementById('eqLocalPreset');
+                    const hasOpt = Array.from(presetEl.options).some(o => o.value === eq.local);
+                    presetEl.value = hasOpt ? eq.local : 'CUSTOM';
                 }
+            } else {
+                document.getElementById('eqLocal').value = 'Estoque Central';
+                document.getElementById('eqLocalPreset').value = 'Estoque Central';
             }
             document.getElementById('modalEquip').classList.remove('hidden');
+        };
+        // --- TAB: ESTOQUE GERAL DE MATERIAIS ---
+        window.renderMateriais = function() {
+            const grid = document.getElementById('materiaisGrid');
+            if (!grid) return;
+            const mesAtual = new Date().toISOString().slice(0, 7);
+
+            grid.innerHTML = materiais.map(m => {
+                let emCestas = 0;
+                Object.values(cestas).forEach(b => {
+                    emCestas += parseInt(b[m.nome]) || 0;
+                });
+
+                let gastoMes = 0;
+                let gastoGeral = 0;
+                ocorrencias.forEach(o => {
+                    if (Array.isArray(o.materiaisUsados)) {
+                        const found = o.materiaisUsados.find(x => x.id === m.id || x.nome === m.nome);
+                        if (found) {
+                            const q = parseInt(found.qtd) || 0;
+                            gastoGeral += q;
+                            if ((o.data || '').startsWith(mesAtual)) gastoMes += q;
+                        }
+                    } else {
+                        // Compatibilidade com registros antigos sem array materiaisUsados
+                        if (m.nome.toLowerCase().includes('conector') && o.conectNovo) {
+                            const q = parseInt(o.conectNovo) || 0;
+                            gastoGeral += q;
+                            if ((o.data || '').startsWith(mesAtual)) gastoMes += q;
+                        }
+                        if (m.nome.toLowerCase().includes('drop') && o.drop) {
+                            const q = parseInt(o.drop) || 0;
+                            gastoGeral += q;
+                            if ((o.data || '').startsWith(mesAtual)) gastoMes += q;
+                        }
+                    }
+                });
+
+                const totalDisponivel = (parseInt(m.qtd) || 0) + emCestas;
+                const lowStock = m.qtd <= m.minimo;
+
+                return `
+                    <div class="bg-white p-5 rounded-xl border ${lowStock ? 'border-rose-300' : 'border-slate-200'} shadow-sm space-y-3">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <h3 class="font-bold text-slate-900 text-sm">${m.nome}</h3>
+                                <span class="text-[11px] ${lowStock ? 'text-rose-600 font-semibold' : 'text-slate-400'}">
+                                    ${lowStock ? '⚠️ Estoque abaixo do mínimo' : 'Mínimo: ' + m.minimo + ' ' + m.unidade}
+                                </span>
+                            </div>
+                            <div class="flex gap-1">
+                                <button onclick="openMaterialModal('${m.id}')" class="text-brand-600 hover:text-brand-800 p-1"><i class="fa-solid fa-pen-to-square"></i></button>
+                                <button onclick="deleteMaterial('${m.id}')" class="text-rose-500 hover:text-rose-700 p-1"><i class="fa-solid fa-trash"></i></button>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 text-xs">
+                            <div class="bg-slate-50 p-2 rounded-lg">
+                                <span class="text-slate-500 block">Em Estoque</span>
+                                <span class="font-bold text-slate-900 text-sm">${m.qtd} ${m.unidade}</span>
+                            </div>
+                            <div class="bg-brand-50 p-2 rounded-lg">
+                                <span class="text-brand-700 block">Com Técnicos</span>
+                                <span class="font-bold text-brand-800 text-sm">${emCestas} ${m.unidade}</span>
+                            </div>
+                            <div class="bg-emerald-50 p-2 rounded-lg col-span-2 flex justify-between items-center">
+                                <span class="text-emerald-800 font-semibold">Total Disponível (Estoque + Técnicos)</span>
+                                <span class="font-bold text-emerald-900 text-sm">${totalDisponivel} ${m.unidade}</span>
+                            </div>
+                            <div class="bg-amber-50 p-2 rounded-lg">
+                                <span class="text-amber-700 block">Usado no Mês</span>
+                                <span class="font-bold text-amber-800 text-sm">${gastoMes} ${m.unidade}</span>
+                            </div>
+                            <div class="bg-purple-50 p-2 rounded-lg">
+                                <span class="text-purple-700 block">Usado no Geral</span>
+                                <span class="font-bold text-purple-800 text-sm">${gastoGeral} ${m.unidade}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        };
+
+        // --- MODAL RESUMO GERAL & MENSAL (DISPONÍVEL VS. UTILIZADO) ---
+        window.openResumoModal = function() {
+            const mesInput = document.getElementById('resumoMesInput');
+            if (mesInput && !mesInput.value) {
+                mesInput.value = new Date().toISOString().slice(0, 7);
+            }
+            renderResumoModal();
+            document.getElementById('modalResumoGeral').classList.remove('hidden');
+        };
+
+        window.renderResumoModal = function() {
+            const body = document.getElementById('resumoModalBody');
+            if (!body) return;
+            const mesRef = document.getElementById('resumoMesInput')?.value || new Date().toISOString().slice(0, 7);
+
+            // Cálculos de Equipamentos
+            const eqEstoqueNovo = equipamentos.filter(e => getEquipLocationCategory(e) === 'EM_ESTOQUE' && e.status === 'Novo').length;
+            const eqEstoqueReuso = equipamentos.filter(e => getEquipLocationCategory(e) === 'EM_ESTOQUE' && e.status === 'Reuso').length;
+            const eqComTecnicos = equipamentos.filter(e => getEquipLocationCategory(e) === 'COM_TECNICO').length;
+            const eqDisponivelTotal = eqEstoqueNovo + eqEstoqueReuso + eqComTecnicos;
+            const eqUsadoMes = ocorrencias.filter(o => (o.data || '').startsWith(mesRef) && o.ontNova).length;
+            const eqUsadoGeral = ocorrencias.filter(o => o.ontNova).length;
+
+            // Agrupamento por modelo de equipamento
+            const modelosSet = new Set([...modelosEquipamentos, ...equipamentos.map(e => e.modelo)]);
+            const linhasModelos = Array.from(modelosSet).map(mod => {
+                const est = equipamentos.filter(e => e.modelo === mod && getEquipLocationCategory(e) === 'EM_ESTOQUE').length;
+                const tec = equipamentos.filter(e => e.modelo === mod && getEquipLocationCategory(e) === 'COM_TECNICO').length;
+                const inst = equipamentos.filter(e => e.modelo === mod && e.status === 'Instalado').length;
+                const def = equipamentos.filter(e => e.modelo === mod && e.status === 'Defeito').length;
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-2.5 px-3 font-semibold text-slate-800">${mod}</td>
+                        <td class="py-2.5 px-3 text-center font-bold text-emerald-700">${est}</td>
+                        <td class="py-2.5 px-3 text-center font-bold text-amber-700">${tec}</td>
+                        <td class="py-2.5 px-3 text-center font-bold text-slate-900">${est + tec}</td>
+                        <td class="py-2.5 px-3 text-center font-semibold text-blue-700">${inst}</td>
+                        <td class="py-2.5 px-3 text-center font-semibold text-rose-600">${def}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            // Cálculos de Materiais
+            const linhasMateriais = materiais.map(m => {
+                let comTec = 0;
+                Object.values(cestas).forEach(b => { comTec += parseInt(b[m.nome]) || 0; });
+
+                let usadoMes = 0;
+                let usadoGeral = 0;
+                ocorrencias.forEach(o => {
+                    if (Array.isArray(o.materiaisUsados)) {
+                        const found = o.materiaisUsados.find(x => x.id === m.id || x.nome === m.nome);
+                        if (found) {
+                            const q = parseInt(found.qtd) || 0;
+                            usadoGeral += q;
+                            if ((o.data || '').startsWith(mesRef)) usadoMes += q;
+                        }
+                    } else {
+                        if (m.nome.toLowerCase().includes('conector') && o.conectNovo) {
+                            const q = parseInt(o.conectNovo) || 0;
+                            usadoGeral += q;
+                            if ((o.data || '').startsWith(mesRef)) usadoMes += q;
+                        }
+                        if (m.nome.toLowerCase().includes('drop') && o.drop) {
+                            const q = parseInt(o.drop) || 0;
+                            usadoGeral += q;
+                            if ((o.data || '').startsWith(mesRef)) usadoMes += q;
+                        }
+                    }
+                });
+
+                const dispTotal = (parseInt(m.qtd) || 0) + comTec;
+
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-2.5 px-3 font-semibold text-slate-800">${m.nome}</td>
+                        <td class="py-2.5 px-3 text-center font-bold text-slate-800">${m.qtd} ${m.unidade}</td>
+                        <td class="py-2.5 px-3 text-center font-bold text-brand-700">${comTec} ${m.unidade}</td>
+                        <td class="py-2.5 px-3 text-center font-bold text-emerald-700 bg-emerald-50/50">${dispTotal} ${m.unidade}</td>
+                        <td class="py-2.5 px-3 text-center font-bold text-amber-700">${usadoMes} ${m.unidade}</td>
+                        <td class="py-2.5 px-3 text-center font-bold text-purple-700">${usadoGeral} ${m.unidade}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            body.innerHTML = `
+                <!-- Cards Resumo Equipamentos -->
+                <div>
+                    <h4 class="text-xs font-bold uppercase text-brand-700 mb-2.5 flex items-center gap-1.5">
+                        <i class="fa-solid fa-router"></i> Resumo Geral de Equipamentos (ONT / Roteadores)
+                    </h4>
+                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-4">
+                        <div class="bg-emerald-50 border border-emerald-200 p-3 rounded-xl">
+                            <span class="text-[11px] font-semibold text-emerald-700 block">Em Estoque (Novo/Reuso)</span>
+                            <span class="text-xl font-bold text-emerald-900">${eqEstoqueNovo + eqEstoqueReuso} <span class="text-xs font-normal">(${eqEstoqueNovo}N / ${eqEstoqueReuso}R)</span></span>
+                        </div>
+                        <div class="bg-amber-50 border border-amber-200 p-3 rounded-xl">
+                            <span class="text-[11px] font-semibold text-amber-700 block">Na Mão dos Técnicos</span>
+                            <span class="text-xl font-bold text-amber-900">${eqComTecnicos}</span>
+                        </div>
+                        <div class="bg-slate-100 border border-slate-300 p-3 rounded-xl">
+                            <span class="text-[11px] font-semibold text-slate-700 block">Total Disponível</span>
+                            <span class="text-xl font-bold text-slate-900">${eqDisponivelTotal}</span>
+                        </div>
+                        <div class="bg-blue-50 border border-blue-200 p-3 rounded-xl">
+                            <span class="text-[11px] font-semibold text-blue-700 block">Usados no Mês (${mesRef})</span>
+                            <span class="text-xl font-bold text-blue-900">${eqUsadoMes}</span>
+                        </div>
+                        <div class="bg-purple-50 border border-purple-200 p-3 rounded-xl">
+                            <span class="text-[11px] font-semibold text-purple-700 block">Usados no Geral</span>
+                            <span class="text-xl font-bold text-purple-900">${eqUsadoGeral}</span>
+                        </div>
+                    </div>
+
+                    <div class="border border-slate-200 rounded-xl overflow-hidden">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase">
+                                    <th class="py-2.5 px-3">Modelo</th>
+                                    <th class="py-2.5 px-3 text-center">Em Estoque</th>
+                                    <th class="py-2.5 px-3 text-center">Com Técnicos</th>
+                                    <th class="py-2.5 px-3 text-center">Total Disponível</th>
+                                    <th class="py-2.5 px-3 text-center">Instalados (Geral)</th>
+                                    <th class="py-2.5 px-3 text-center">Defeito</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-200">${linhasModelos}</tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Tabela Resumo Materiais -->
+                <div>
+                    <h4 class="text-xs font-bold uppercase text-brand-700 mb-2.5 flex items-center gap-1.5">
+                        <i class="fa-solid fa-boxes-stacked"></i> Resumo de Materiais & Insumos (Disponível vs. Utilizado)
+                    </h4>
+                    <div class="border border-slate-200 rounded-xl overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase">
+                                    <th class="py-2.5 px-3">Material / Insumo</th>
+                                    <th class="py-2.5 px-3 text-center">Em Estoque</th>
+                                    <th class="py-2.5 px-3 text-center">Na Mão Técnicos</th>
+                                    <th class="py-2.5 px-3 text-center bg-emerald-50 text-emerald-800">Total Disponível</th>
+                                    <th class="py-2.5 px-3 text-center text-amber-800">Usado no Mês (${mesRef})</th>
+                                    <th class="py-2.5 px-3 text-center text-purple-800">Usado no Geral</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-200">${linhasMateriais}</tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
         };
 
         window.saveEquipamento = async function(e) {
@@ -2204,65 +2940,6 @@
             renderCestas();
             await removePersistedItem('equipamentos', id);
             showToast('Equipamento removido.');
-        };
-
-        window.renderMateriais = function() {
-            const grid = document.getElementById('materiaisGrid');
-            if (!grid) return;
-            const mesAtual = new Date().toISOString().slice(0, 7);
-
-            grid.innerHTML = materiais.map(m => {
-                let emCestas = 0;
-                Object.values(cestas).forEach(b => {
-                    emCestas += parseInt(b[m.nome]) || 0;
-                });
-
-                let gastoMes = 0;
-                ocorrencias.forEach(o => {
-                    if ((o.data || '').startsWith(mesAtual) && Array.isArray(o.materiaisUsados)) {
-                        const found = o.materiaisUsados.find(x => x.id === m.id || x.nome === m.nome);
-                        if (found) gastoMes += parseInt(found.qtd) || 0;
-                    }
-                });
-
-                const totalGeral = (parseInt(m.qtd) || 0) + emCestas;
-                const lowStock = m.qtd <= m.minimo;
-
-                return `
-                    <div class="bg-white p-5 rounded-xl border ${lowStock ? 'border-rose-300' : 'border-slate-200'} shadow-sm space-y-3">
-                        <div class="flex justify-between items-start">
-                            <div>
-                                <h3 class="font-bold text-slate-900 text-sm">${m.nome}</h3>
-                                <span class="text-[11px] ${lowStock ? 'text-rose-600 font-semibold' : 'text-slate-400'}">
-                                    ${lowStock ? '⚠️ Estoque abaixo do mínimo' : 'Mínimo: ' + m.minimo + ' ' + m.unidade}
-                                </span>
-                            </div>
-                            <div class="flex gap-1">
-                                <button onclick="openMaterialModal('${m.id}')" class="text-brand-600 hover:text-brand-800 p-1"><i class="fa-solid fa-pen-to-square"></i></button>
-                                <button onclick="deleteMaterial('${m.id}')" class="text-rose-500 hover:text-rose-700 p-1"><i class="fa-solid fa-trash"></i></button>
-                            </div>
-                        </div>
-                        <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 text-xs">
-                            <div class="bg-slate-50 p-2 rounded-lg">
-                                <span class="text-slate-500 block">Almoxarifado</span>
-                                <span class="font-bold text-slate-900 text-sm">${m.qtd} ${m.unidade}</span>
-                            </div>
-                            <div class="bg-brand-50 p-2 rounded-lg">
-                                <span class="text-brand-700 block">Com Técnicos</span>
-                                <span class="font-bold text-brand-800 text-sm">${emCestas} ${m.unidade}</span>
-                            </div>
-                            <div class="bg-emerald-50 p-2 rounded-lg">
-                                <span class="text-emerald-700 block">Total Geral</span>
-                                <span class="font-bold text-emerald-800 text-sm">${totalGeral} ${m.unidade}</span>
-                            </div>
-                            <div class="bg-amber-50 p-2 rounded-lg">
-                                <span class="text-amber-700 block">Gasto no Mês</span>
-                                <span class="font-bold text-amber-800 text-sm">${gastoMes} ${m.unidade}</span>
-                            </div>
-                        </div>
-                    </div>
-                `;
-            }).join('');
         };
 
         window.openMaterialModal = function(id = null) {
@@ -2313,6 +2990,102 @@
             populateMaterialSelects();
             await removePersistedItem('materiais', id);
             showToast('Material removido.');
+        };
+
+        // --- BAIXA RETROATIVA / AJUSTE DE SALDO DISPONÍVEL VS UTILIZADO ---
+        window.openBaixaRetroativaModal = function() {
+            const sel = document.getElementById('retroMatSelect');
+            const techSel = document.getElementById('retroTecnico');
+            if (sel) {
+                sel.innerHTML = materiais.map(m => `<option value="${m.id}">${m.nome} (${m.unidade})</option>`).join('');
+            }
+            if (techSel) {
+                techSel.innerHTML = `<option value="ALMOXARIFADO / ANTERIOR">Almoxarifado / Uso Anterior</option>` +
+                    tecnicos.map(t => `<option value="${t.nome}">${t.nome}</option>`).join('');
+            }
+            document.getElementById('retroData').value = new Date().toISOString().split('T')[0];
+            document.getElementById('retroQtd').value = '';
+            document.getElementById('retroObs').value = '';
+            updateRetroMatInfo();
+            updateRetroAcaoLabel();
+            document.getElementById('modalBaixaRetroativa').classList.remove('hidden');
+        };
+
+        window.updateRetroMatInfo = function() {
+            const matId = document.getElementById('retroMatSelect')?.value;
+            const mat = materiais.find(m => m.id === matId);
+            const infoEl = document.getElementById('retroMatSaldoInfo');
+            if (mat && infoEl) {
+                infoEl.textContent = `Saldo atual registrado no Estoque: ${mat.qtd} ${mat.unidade}`;
+            }
+        };
+
+        window.updateRetroAcaoLabel = function() {
+            const acao = document.getElementById('retroAcao')?.value;
+            const lbl = document.getElementById('retroQtdLabel');
+            if (lbl) {
+                lbl.textContent = acao === 'UTILIZADO'
+                    ? 'Quantidade Já Utilizada (Abater) *'
+                    : 'Novo Saldo Disponível Atual *';
+            }
+        };
+
+        window.saveBaixaRetroativa = async function(e) {
+            e.preventDefault();
+            const matId = document.getElementById('retroMatSelect').value;
+            const acao = document.getElementById('retroAcao').value;
+            const qtdInput = parseInt(document.getElementById('retroQtd').value, 10) || 0;
+            const data = document.getElementById('retroData').value;
+            const tecnico = document.getElementById('retroTecnico').value;
+            const obs = document.getElementById('retroObs').value.trim();
+
+            const mat = materiais.find(m => m.id === matId);
+            if (!mat) return;
+
+            let qtdUtilizada = 0;
+            if (acao === 'UTILIZADO') {
+                qtdUtilizada = qtdInput;
+                mat.qtd = Math.max(0, (parseInt(mat.qtd) || 0) - qtdUtilizada);
+            } else {
+                const atual = parseInt(mat.qtd) || 0;
+                if (atual > qtdInput) {
+                    qtdUtilizada = atual - qtdInput;
+                }
+                mat.qtd = qtdInput;
+            }
+
+            await persistItem('materiais', mat);
+
+            if (qtdUtilizada > 0) {
+                const ocRetro = {
+                    id: 'oc_retro_' + Date.now(),
+                    data: data,
+                    contrato: 'RETROATIVO',
+                    cliente: 'BAIXA RETROATIVA / AJUSTE',
+                    bairro: 'ESTOQUE',
+                    rede: 'JS SSA',
+                    tipo: 'BAIXA RETROATIVA',
+                    tecnico: tecnico,
+                    ontNova: '',
+                    ontTroca: '',
+                    ontRemocao: '',
+                    motivoDefeito: '',
+                    conectNovo: mat.nome.toLowerCase().includes('conector') ? qtdUtilizada : 0,
+                    drop: mat.nome.toLowerCase().includes('drop') ? qtdUtilizada : 0,
+                    materiaisUsados: [{ id: mat.id, nome: mat.nome, qtd: qtdUtilizada, unidade: mat.unidade }],
+                    obs: obs
+                };
+                ocorrencias.unshift(ocRetro);
+                await persistItem('ocorrencias', ocRetro);
+            }
+
+            closeModal('modalBaixaRetroativa');
+            renderMateriais();
+            renderTiposMateriais();
+            populateMaterialSelects();
+            renderOcorrencias();
+            renderDashboard();
+            showToast(`Ajuste concluído! Disponível: ${mat.qtd} ${mat.unidade}${qtdUtilizada > 0 ? ` | Registrado como utilizado: ${qtdUtilizada} ${mat.unidade}` : ''}.`);
         };
 
         window.renderTiposMateriais = function() {
